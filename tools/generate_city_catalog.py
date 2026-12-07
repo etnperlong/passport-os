@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Build an offline, gzip city directory. No device heap is used to serve it.
+"""Build the offline, gzip city directory. No device heap is used to serve it.
 
-Coordinates are weather-location coordinates from the MIT-licensed snapshot,
-not a claim that this is a current administrative-division register.
+The phone city picker lists UK places from the GeoNames snapshot (CC BY 4.0),
+grouped by England / Scotland / Wales / Northern Ireland. The MIT China snapshot
+still generates the radio city translations and the CJK city glyph list used by
+Chinese radio and voice requests. Coordinates are weather locations, not an
+administrative-division register.
 """
 import argparse
 import csv
@@ -10,17 +13,20 @@ import gzip
 import hashlib
 import json
 import io
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'third_party/china-cities/china_cities.txt'
-SNAPSHOT_SHA256 = '8171af06c2f2c9a44b36565e51e25eed05828137d70807d2828763146abddba3'
+CHINA_SOURCE = ROOT / 'third_party/china-cities/china_cities.txt'
+CHINA_SHA256 = '8171af06c2f2c9a44b36565e51e25eed05828137d70807d2828763146abddba3'
+UK_SOURCE = ROOT / 'third_party/geonames-gb/GB_cities15000.txt'
+UK_SHA256 = '17c164bb2d674f51c088ed48f12cfd49983dea9a841ded30d370f827e2bbfd9e'
+UK_REGIONS = {'ENG': 'England', 'SCT': 'Scotland', 'WLS': 'Wales', 'NIR': 'Northern Ireland'}
 
 
-def generate():
-    raw = SOURCE.read_bytes()
-    assert hashlib.sha256(raw).hexdigest() == SNAPSHOT_SHA256, 'city source snapshot changed'
+def china():
+    """China rows (radio translations and glyphs only), as in earlier releases."""
+    raw = CHINA_SOURCE.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == CHINA_SHA256, 'China city snapshot changed'
     # Preserve the previous release's urban-centre coordinates and short names.
     legacy = json.loads((ROOT / 'third_party/china-cities/legacy_centres.json').read_text('utf-8'))
     rows = []
@@ -49,16 +55,45 @@ def generate():
         names.add(key)
         if name in legacy:
             latitude, longitude = legacy[name]
-        country = {'香港': 'HK', '澳门': 'MO', '台湾': 'TW'}.get(province, 'CN')
-        # id, display name, latitude, longitude, province, parent city, radio country
-        rows.append([code, name, latitude, longitude, province, parent, country])
+        rows.append([code, name, latitude, longitude, province, parent])
     assert len(rows) >= 3000 and len({r[4] for r in rows}) == 34
-    assert any(r[1] == '珠海' and r[4] == '广东' for r in rows)
+    return rows, translations
+
+
+def uk():
+    """UK places with population >= 15,000, largest first; Greater London radio -> London."""
+    raw = UK_SOURCE.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == UK_SHA256, 'UK city snapshot changed'
+    places = []
+    for r in csv.reader(raw.decode('utf-8').splitlines(), delimiter='\t', quoting=csv.QUOTE_NONE):
+        if len(r) != 19 or r[8] != 'GB':
+            raise ValueError(f'bad row: {r[:3]}')
+        geoname_id, _, name, _, lat, lon, _, _, _, _, admin1, admin2 = r[:12]
+        latitude, longitude = round(float(lat), 4), round(float(lon), 4)
+        if not (49 <= latitude <= 61 and -9 <= longitude <= 2):
+            raise ValueError(f'coordinate out of range: {geoname_id}')
+        region = UK_REGIONS[admin1]
+        parent = 'London' if admin2 == 'GLA' else name
+        places.append((-int(r[14]), name, [geoname_id, name, latitude, longitude, region, parent, 'GB']))
+    rows, seen = [], set()
+    for _, _, row in sorted(places):
+        if (row[1], row[4]) not in seen:
+            seen.add((row[1], row[4]))
+            rows.append(row)
+    assert len(rows) >= 800 and {r[4] for r in rows} == set(UK_REGIONS.values())
+    assert rows[0][1] == 'London' and rows[0][2:4] == [51.5085, -0.1257]
+    return rows
+
+
+def generate():
+    china_rows, translations = china()
+    rows = uk()
+    # id, display name, latitude, longitude, region, radio city, radio country
     payload = json.dumps(rows, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     compressed = io.BytesIO()
     with gzip.GzipFile(filename='', fileobj=compressed, mode='wb', compresslevel=9, mtime=0) as writer:
         writer.write(payload)
-    symbols = ''.join(sorted(set(''.join(r[1] + r[4] + r[5] for r in rows)))) + '\n'
+    symbols = ''.join(sorted(set(''.join(r[1] + r[4] + r[5] for r in china_rows)))) + '\n'
     outputs = {
         ROOT / 'main/apps/home/cities.json': payload + b'\n',
         ROOT / 'main/apps/home/cities.json.gz': compressed.getvalue(),
@@ -81,5 +116,5 @@ if __name__ == '__main__':
             assert path.read_bytes() == value, f'regenerate {path.relative_to(ROOT)}'
         else:
             path.write_bytes(value)
-    print(f'City catalog: {len(rows)} locations, 34 provinces, '
+    print(f'City catalog: {len(rows)} UK places, {len(UK_REGIONS)} regions, '
           f'{len(outputs[ROOT / "main/apps/home/cities.json.gz"])} bytes in flash')

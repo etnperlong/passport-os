@@ -219,35 +219,35 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  await get('save').onclick();assert.equal(get('step3').hidden,false);
  assert.equal(posts().filter(r=>r.url.startsWith('/api/avatar')).at(-1).options.body.byteLength,6664);
  assert.equal(posts().filter(r=>r.url.startsWith('/api/share')).at(-1).options.body.type,'image/jpeg');
- // Nationwide search and stable ids distinguish repeated county names.
- assert.ok(cityCatalog.length>=3000);assert.equal(new Set(cityCatalog.map(c=>c[4])).size,34);
- get('province').value='广东';get('province').onchange();
- get('citySearch').value='珠海';get('citySearch').oninput();
- const zhuhai=cityCatalog.find(c=>c[1]==='珠海'&&c[4]==='广东');
+ // UK search (case-insensitive) and stable ids distinguish repeated town names.
+ assert.ok(cityCatalog.length>=800);assert.equal(new Set(cityCatalog.map(c=>c[4])).size,4);
+ get('province').value='England';get('province').onchange();
+ get('citySearch').value='manchester';get('citySearch').oninput();
+ const zhuhai=cityCatalog.find(c=>c[1]==='Manchester'&&c[4]==='England');
  assert.ok(get('city').options.some(o=>o.value===zhuhai[0]));
  get('city').value=zhuhai[0];get('city').onchange();assert.equal(get('customCityFields').hidden,true);
  await get('save').onclick();profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);
  assert.deepEqual({city:profile.city,region:profile.region,radio_city:profile.radio_city,country_code:profile.country_code,lat:profile.lat,lon:profile.lon},
-     {city:'珠海',region:'广东',radio_city:'珠海',country_code:'CN',lat:'22.2707',lon:'113.5767'});
- get('citySearch').value='不存在的地点';get('citySearch').oninput();
+     {city:'Manchester',region:'England',radio_city:'Manchester',country_code:'GB',lat:'53.4809',lon:'-2.2374'});
+ get('citySearch').value='Nowhereville';get('citySearch').oninput();
  assert.match(get('cityStatus').textContent,/No matching places/);assert.equal(get('city').value,zhuhai[0],'search does not erase the saved choice');
- const chaoyang=cityCatalog.filter(c=>c[1]==='朝阳');assert.ok(chaoyang.length>1);
+ const chaoyang=cityCatalog.filter(c=>c[1]==='Newport');assert.ok(chaoyang.length>1);
  assert.equal(new Set(chaoyang.map(c=>c[0])).size,chaoyang.length);
- get('city').value='__custom';get('city').onchange();get('customCity').value='测试新区';get('customLat').value='91';get('customLon').value='113.6';
+ get('city').value='__custom';get('city').onchange();get('customCity').value='Test Town';get('customLat').value='91';get('customLon').value='-1.6';
  let beforeInvalid=posts().length;await get('save').onclick();assert.equal(posts().length,beforeInvalid);assert.match(get('saveStatus').textContent,/valid latitude/);
  get('customLat').value='';get('customLon').value='';await get('save').onclick();
- profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);assert.equal(profile.city,'测试新区');assert.equal(profile.lat,'');
+ profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);assert.equal(profile.city,'Test Town');assert.equal(profile.lat,'');
  get('city').value='';get('city').onchange();await get('save').onclick();
  profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);assert.equal(profile.city,'');assert.equal(profile.region,'');
  // Cold directory failure must not turn a saved catalogue city into a custom one.
- const savedCity={city:'珠海',region:'广东',radio_city:'珠海',country_code:'CN',lat:'22.2707',lon:'113.5767'};
+ const savedCity={city:'Manchester',region:'England',radio_city:'Manchester',country_code:'GB',lat:'53.4809',lon:'-2.2374'};
  savedProfile={...savedProfile,...savedCity};
  vm.runInContext('cities=[]',context);failCities=true;await context.load();
  assert.match(get('cityStatus').textContent,/city directory/);
- assert.equal(get('city').value,'__saved');assert.match(get('city').selectedOptions[0].text,/珠海/);
+ assert.equal(get('city').value,'__saved');assert.match(get('city').selectedOptions[0].text,/Manchester/);
  assert.equal(get('customCityFields').hidden,true);assert.equal(get('retryCities').hidden,false);
  assert.deepEqual(JSON.parse(JSON.stringify(context.selectedCityProfile())),savedCity);
- get('province').value='北京';get('province').onchange();get('citySearch').value='无匹配';get('citySearch').oninput();
+ get('province').value='Scotland';get('province').onchange();get('citySearch').value='zzz';get('citySearch').oninput();
  assert.equal(get('city').value,'__saved','filters preserve the saved fallback');
  for(let i=0;i<2;i++)await get('retryCities').onclick();
  assert.equal(get('city').options.filter(o=>o.value==='__saved').length,1,'failed retries do not duplicate saved options');
@@ -258,27 +258,27 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.equal(get('city').value,zhuhai[0]);assert.equal(get('customCityFields').hidden,true);assert.equal(get('retryCities').hidden,true);
  assert.match(get('cityStatus').textContent,new RegExp(String(cityCatalog.length)));
  failCities=true;await context.load();get('city').value='__custom';get('city').onchange();
- get('customCity').value='手动新区';get('customLat').value='22.4';get('customLon').value='113.7';
+ get('customCity').value='Manual Town';get('customLat').value='53.4';get('customLon').value='-2.3';
  failCities=false;await get('retryCities').onclick();
- assert.equal(get('city').value,'__custom');assert.equal(get('customCity').value,'手动新区');assert.equal(get('customLat').value,'22.4');
+ assert.equal(get('city').value,'__custom');assert.equal(get('customCity').value,'Manual Town');assert.equal(get('customLat').value,'53.4');
  failCities=true;vm.runInContext('cities=[]',context);await context.loadCities();context.restoreCity({});
  assert.equal(get('city').value,'');assert.equal(get('customCityFields').hidden,true,'first boot does not fabricate a saved city');
  context.restoreCity(savedCity);failCities=false;let releaseCity;
  cityGate=new Promise(resolve=>releaseCity=resolve);const pendingCityRetry=get('retryCities').onclick();
- get('city').value='__custom';get('city').onchange();get('customCity').value='重试期间修改';
+ get('city').value='__custom';get('city').onchange();get('customCity').value='Edited during retry';
  releaseCity();await pendingCityRetry;cityGate=null;
- assert.equal(get('city').value,'__custom');assert.equal(get('customCity').value,'重试期间修改','in-flight retry does not overwrite deliberate edits');
+ assert.equal(get('city').value,'__custom');assert.equal(get('customCity').value,'Edited during retry','in-flight retry does not overwrite deliberate edits');
  failCities=false;await context.load();
- context.restoreCity({city:'珠海',region:'广东',lat:'22.5',lon:'113.8'});
- assert.equal(get('city').value,'__custom');assert.equal(get('customLat').value,'22.5','custom coordinates for an existing name remain custom');
+ context.restoreCity({city:'Manchester',region:'England',lat:'53.6',lon:'-2.0'});
+ assert.equal(get('city').value,'__custom');assert.equal(get('customLat').value,'53.6','custom coordinates for an existing name remain custom');
  // Phone coordinates reach weather unchanged; nearest place is only a label for radio.
- const target=cityCatalog.find(c=>c[1]==='香洲'&&c[4]==='广东');assert.ok(target);
+ const target=cityCatalog.find(c=>c[1]==='Croydon'&&c[4]==='England');assert.ok(target);
  const lat=target[2]+.001,lon=target[3]+.001;
  let callbacks=null;phoneWindow.isSecureContext=true;
  phoneNavigator.geolocation={getCurrentPosition(ok,fail,options){callbacks={ok,fail};assert.equal(options.timeout,20000);assert.equal(options.enableHighAccuracy,true)}};
  get('locate').onclick();assert.equal(get('locate').disabled,true);callbacks.ok({coords:{latitude:lat,longitude:lon,accuracy:12}});
  assert.equal(get('city').value,target[0]);assert.match(get('locationStatus').textContent,/Nearby:/);
- profile=context.selectedCityProfile();assert.equal(profile.lat,lat.toFixed(6));assert.equal(profile.lon,lon.toFixed(6));assert.equal(profile.radio_city,'珠海');
+ profile=context.selectedCityProfile();assert.equal(profile.lat,lat.toFixed(6));assert.equal(profile.lon,lon.toFixed(6));assert.equal(profile.radio_city,'London');
  await get('save').onclick();profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);assert.equal(profile.lat,lat.toFixed(6));
  // Restoring a nearby location must never snap actual phone coordinates to the city centre.
  context.restoreCity({...profile});assert.equal(context.selectedCityProfile().lat,lat.toFixed(6));
@@ -373,22 +373,27 @@ readingTimeout.fn();await stalledReading;imageMode='ok';
 assert.match(get('shareStatus').textContent,/Reading the image timed out/);assert.equal(vm.runInContext('cardBusy',context),false);
 assert.ok(html.indexOf('id="shareStatus"')<html.indexOf('id="cardList"'),'picker feedback precedes the gallery');
 
-// UK custom city: GB survives the payload and a page reload, and a GPS point
-// far from the China city list fills the custom fields instead of snapping
-// to a distant catalogue city.
-context.applyPhonePosition(51.5074,-0.1278,20);
+// UK catalogue: phone GPS in London snaps to the London entry (GB, England).
+const london=cityCatalog.find(c=>c[1]==='London');
+assert.equal(context.applyPhonePosition(51.5074,-0.1278,20)[0],london[0]);
+let uk=context.selectedCityProfile();
+assert.deepEqual({city:uk.city,region:uk.region,lat:uk.lat,lon:uk.lon,country_code:uk.country_code},
+    {city:'London',region:'England',lat:'51.507400',lon:'-0.127800',country_code:'GB'});
+// A UK point far from every listed town (Lerwick) fills the custom fields as
+// GB, and that custom profile survives a reload with its region.
+assert.equal(context.applyPhonePosition(60.155,-1.145,20),null);
 assert.equal(get('city').value,'__custom');
-assert.equal(get('customLat').value,'51.507400');assert.equal(get('customLon').value,'-0.127800');
+assert.equal(get('customLat').value,'60.155000');assert.equal(get('customLon').value,'-1.145000');
 assert.equal(get('customCountry').value,'GB');assert.equal(get('customCity').value,'');
 assert.match(get('locationStatus').textContent,/United Kingdom/);
 assert.throws(()=>context.selectedCityProfile(),/Enter a city name/);
-get('customCity').value='London';
-let uk=context.selectedCityProfile();
-assert.deepEqual({city:uk.city,lat:uk.lat,lon:uk.lon,country_code:uk.country_code},
-    {city:'London',lat:'51.507400',lon:'-0.127800',country_code:'GB'});
-context.restoreCity({city:'London',lat:'51.5074',lon:'-0.1278',region:'',radio_city:'London',country_code:'GB'});
+get('customCity').value='Lerwick';get('customRegion').value='Scotland';
+uk=context.selectedCityProfile();
+assert.deepEqual({city:uk.city,region:uk.region,lat:uk.lat,lon:uk.lon,country_code:uk.country_code},
+    {city:'Lerwick',region:'Scotland',lat:'60.155000',lon:'-1.145000',country_code:'GB'});
+context.restoreCity({city:'Lerwick',lat:'60.155000',lon:'-1.145000',region:'Scotland',radio_city:'Lerwick',country_code:'GB'});
 assert.equal(get('city').value,'__custom');assert.equal(get('customCountry').value,'GB');
-assert.equal(get('customCity').value,'London');
+assert.equal(get('customCity').value,'Lerwick');assert.equal(get('customRegion').value,'Scotland');
 assert.equal(context.selectedCityProfile().country_code,'GB');
 context.applyPhonePosition(-33.87,151.21,20);
 assert.equal(get('customCountry').value,'','points outside the UK box leave the country unspecified');
@@ -396,5 +401,5 @@ assert.equal(get('customCountry').value,'','points outside the UK box leave the 
 console.log('Image feedback: filename preservation, distinct decode/encode stages, encoding timeout/retry/late callback, MIME/null/exception recovery: PASS');
 console.log('Multiselect: unfiltered multiple file input, multiple photo alternative, separate single replacement, cancelled replacement isolation and non-image rejection: PASS');
  console.log('Card gallery: six-image limit, sequential compression, released original bitmaps, quality ladder, reject oversized, stable slots, reorder/delete and partial-save retry: PASS');
- console.log('Phone setup: Wi-Fi/images/Muse, nationwide cities, phone GPS/raw coordinates, permission/timeout/manual override, HTTPS popup authentication and copy fallback: PASS');
+ console.log('Phone setup: Wi-Fi/images/Muse, UK cities, phone GPS/raw coordinates, permission/timeout/manual override, HTTPS popup authentication and copy fallback: PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});

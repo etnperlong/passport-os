@@ -1,4 +1,8 @@
-# Offline city directory
+# China city snapshot
+
+Since 2026-12 the phone city picker lists UK places from `third_party/geonames-gb`.
+This snapshot still generates the radio city translations (`radio_cities.inc`)
+and the CJK city glyph list (`city_symbols.txt`) for Chinese radio requests.
 
 Source: [public-wheels/china-cities](https://github.com/public-wheels/china-cities)
 at commit `91375815c8a1a5b834705be249bd1aa5f645053a`, retrieved 2026-10-08.
