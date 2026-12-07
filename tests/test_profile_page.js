@@ -6,7 +6,7 @@ const script=html.match(/<script>\r?\n([\s\S]*?)<\/script>/)[1];
 // The gzipped page receives its API token from the pt cookie set with it.
 {const line=script.split('\n').find(l=>l.includes('pt=('));for(const [cookie,t] of [['a=1; pt=4294967295','4294967295'],['xpt=9','']]){const w={};vm.runInNewContext(line,{window:w,document:{cookie}});assert.equal(w.__T,t)}}
 assert.ok(!/<(?:script|img|link)\b[^>]*(?:src|href)=["']https?:|url\(["']?https?:/i.test(html),'the captive page must not load internet resources');
-assert.match(html,/id="copyVoiceTutorial"[^>]*>复制教程链接/);
+assert.match(html,/id="copyVoiceTutorial"[^>]*>Copy tutorial link/);
 assert.ok(!html.includes('AI-Passport-Hotkey-Windows.exe'));
 assert.match(html,/href="https:\/\/github.com\/manchunx7-bit\/ai-passport-muse"/,'Muse project is discoverable from phone setup');
 const elements=new Map(),requests=[],timers=new Map();let nextTimer=1;
@@ -59,23 +59,23 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  context.document.execCommand=cmd=>{assert.equal(cmd,'copy');copiedText=get('voiceTutorialLink').value;return true};
  await get('copyVoiceTutorial').onclick();assert.equal(copiedText,'https://github.com/manchunx7-bit/passport-os');assert.equal(get('voiceTutorialLink').hidden,true);
  context.document.execCommand=()=>false;
- await get('copyVoiceTutorial').onclick();assert.equal(get('voiceTutorialLink').hidden,false);assert.match(get('voiceCopyStatus').textContent,/长按/);
+ await get('copyVoiceTutorial').onclick();assert.equal(get('voiceTutorialLink').hidden,false);assert.match(get('voiceCopyStatus').textContent,/Press and hold/);
  phoneWindow.isSecureContext=true;phoneNavigator.clipboard={writeText:async text=>{copiedText=text}};
  await get('copyVoiceTutorial').onclick();assert.equal(get('voiceTutorialLink').hidden,true);
  phoneNavigator.clipboard.writeText=async()=>{throw Error('denied')};
  await get('copyVoiceTutorial').onclick();assert.equal(get('voiceTutorialLink').hidden,false);
  phoneWindow.isSecureContext=false;
 
- assert.match(get('scanStatus').textContent,/等待扫描结果/);
+ assert.match(get('scanStatus').textContent,/Waiting for scan results/);
  const retry=[...timers.entries()].find(([,t])=>t.ms===1500);assert.ok(retry,'empty first result must schedule a retry');
- emptyScan=false;timers.delete(retry[0]);await retry[1].fn();assert.match(get('scanStatus').textContent,/已找到 1/);
+ emptyScan=false;timers.delete(retry[0]);await retry[1].fn();assert.match(get('scanStatus').textContent,/Found 1/);
  get('network').value='Test Wi-Fi';failScan=true;await context.scan();assert.equal(get('network').value,'Test Wi-Fi','failed refresh preserves selection');
  failScan=false;await context.scan();
  await get('save').onclick();assert.equal(posts().length,0,'first boot cannot complete without Wi-Fi');
  get('network').value='Test Wi-Fi';get('password').value='short';await get('connect').onclick();assert.equal(posts().length,0);
  get('password').value='  secret with spaces  ';await get('connect').onclick();
  let req=posts().at(-1);assert.equal(req.url,'/api/connect?t=314159');assert.equal(JSON.parse(req.options.body).password,'  secret with spaces  ');
- state='failed';await context.poll();assert.equal(get('connect').disabled,false);assert.match(get('networkStatus').textContent,/检查密码/);
+ state='failed';await context.poll();assert.equal(get('connect').disabled,false);assert.match(get('networkStatus').textContent,/Check the password/);
  await get('connect').onclick();state='connected';await context.poll();assert.equal(get('step2').hidden,false);assert.equal(get('password').value,'');
  get('name').value='新名字';
  get('file').files=[{size:1000}];await get('file').onchange();
@@ -84,13 +84,13 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  req=posts().find(r=>r.url.startsWith('/api/profile'));let profile=JSON.parse(req.options.body);assert.equal(profile.name,'新名字');assert.equal(profile.address,'原地址','address field removed; saved value is preserved');assert.equal(profile.city,'自定义城市');assert.equal(profile.lat,'22.3','preserve custom weather coordinates');
  req=posts().find(r=>r.url.startsWith('/api/avatar'));assert.equal(req.options.body.byteLength,28160);assert.equal(req.options.body[4],0);assert.equal(req.options.body[3],55);
  // Failed avatar uploads retain the page and pending image for a later retry.
- for(const [code,message] of [['avatar_size',/长度不匹配/],['avatar_recv',/传输中断/],['avatar_store',/原头像已保留/]]){
+ for(const [code,message] of [['avatar_size',/size mismatch/],['avatar_recv',/transfer interrupted/],['avatar_store',/previous one is kept/]]){
   avatarError=code;const finishesBefore=posts().filter(r=>r.url.startsWith('/api/finish')).length;
   await get('save').onclick();assert.match(get('saveStatus').textContent,message);
   assert.equal(posts().filter(r=>r.url.startsWith('/api/finish')).length,finishesBefore);
   assert.equal(get('save').disabled,false);assert.equal(get('back').disabled,false);
  }
- avatarDeviceCode='ESP_ERR_NO_MEM';await get('save').onclick();assert.match(get('saveStatus').textContent,/设备内存不足/);
+ avatarDeviceCode='ESP_ERR_NO_MEM';await get('save').onclick();assert.match(get('saveStatus').textContent,/Not enough device memory/);
  await assert.rejects(context.api('/api/avatar',new Uint8Array(6664)),error=>error.path==='/api/avatar'&&error.code==='avatar_store'&&error.deviceCode==='ESP_ERR_NO_MEM');
  avatarError='';avatarDeviceCode='ESP_FAIL';
  const writesBeforePreset=posts().length;
@@ -103,7 +103,7 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.equal(styleRadios.length,6,'one radio per style returned by the device');
  for(const radio of styleRadios){radio.checked=true;radio.onchange();assert.equal(context.portraitPacked()[4],Number(radio.value));assert.equal(get('portraitTextureRow').hidden,Number(radio.value)===0);assert.equal(get('portraitColorRow').hidden,Number(radio.value)>0);}
  assert.equal(posts().length,writesBeforePreset,'changing presets only updates preview');
- failShare=false;denyFinish=true;await get('save').onclick();assert.match(get('saveStatus').textContent,/连接 Wi-Fi/);
+ failShare=false;denyFinish=true;await get('save').onclick();assert.match(get('saveStatus').textContent,/Connect to Wi-Fi/);
  denyFinish=false;await get('save').onclick();assert.equal(get('step3').hidden,false);assert.equal(get('doneName').textContent,'新名字');
  // A reload during verification resumes polling instead of allowing a duplicate request.
  state='connecting';saved=true;await context.load();assert.equal(get('connect').disabled,true);assert.equal(get('reuse').hidden,false);
@@ -115,10 +115,10 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.equal(timeBody.tz_minutes,-new Date().getTimezoneOffset() || 0);
  state='failed';await context.poll();get('savedNetwork').value='';connectError='saved_not_found';
  const beforeRejectedTimer=nextTimer;
- await get('reuse').onclick();assert.equal(get('reuse').disabled,false);assert.match(get('networkStatus').textContent,/已保存网络/);
+ await get('reuse').onclick();assert.equal(get('reuse').disabled,false);assert.match(get('networkStatus').textContent,/saved network/);
  assert.equal([...timers.entries()].some(([id,t])=>id>=beforeRejectedTimer&&t.fn===context.poll),false,'an explicit rejection must not start polling');
  connectError='';get('keepSaved').onclick();assert.equal(get('step2').hidden,false);
- assert.match(get('connectionSummary').textContent,/完成后自动重连/);
+ assert.match(get('connectionSummary').textContent,/reconnects after you finish/);
  const previousMusePosts=posts().filter(r=>r.url.startsWith('/api/muse')).length;
  get('museToken').value='';await get('saveMuse').onclick();
  get('museToken').value='wrong';await get('saveMuse').onclick();
@@ -127,8 +127,8 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  const museRequest=posts().at(-1);assert.equal(museRequest.url,'/api/muse?t=314159');
  assert.equal(JSON.parse(museRequest.options.body).sdk_token,'mgst_test_fixture_only_12345');
  assert.equal(get('museToken').value,'');assert.equal(get('saveMuse').disabled,false);
- assert.match(get('museSaved').textContent,/Token 已保存，无需重新填写/);
- assert.match(get('museToken').placeholder,/已保存/);assert.equal(get('useSavedMuse').hidden,false);
+ assert.match(get('museSaved').textContent,/Token saved/);
+ assert.match(get('museToken').placeholder,/Saved/);assert.equal(get('useSavedMuse').hidden,false);
  musePaired=true;await context.loadMuse();
  let proxyPosts=posts().filter(r=>r.url.startsWith('/api/muse')).length;
  get('museProxyHost').value='127.0.0.1';get('museProxyPort').value='7897';await get('saveMuse').onclick();
@@ -137,8 +137,8 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.equal(posts().filter(r=>r.url.startsWith('/api/muse')).length,proxyPosts,'invalid proxy addresses and port are not posted');
  get('museProxyPort').value='7897';await get('saveMuse').onclick();
  let proxyBody=JSON.parse(posts().at(-1).options.body);assert.deepEqual(proxyBody,{proxy_host:'192.168.1.20',proxy_port:7897});
- assert.equal(get('museProxyHost').value,'192.168.1.20');assert.equal(get('museState').textContent,'已配对');
- assert.match(get('museStatus').textContent,/重试连接/);
+ assert.equal(get('museProxyHost').value,'192.168.1.20');assert.equal(get('museState').textContent,'Paired');
+ assert.match(get('museStatus').textContent,/retry the connection/);
  // Reopening the page recovers the stored configuration without exposing a token.
  let savedWrites=posts().length;
  vm.runInContext('museConfigured=false;museLoaded=false;museProxyEdited=false',context);
@@ -158,12 +158,12 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.equal(get('museProxyPort').value,'8080','late reads preserve unsaved edits');
  await get('useSavedMuse').onclick();
  failMuseLoad=true;await context.loadMuse();
- assert.match(get('museSaved').textContent,/Token 已保存/);assert.equal(get('museProxyPort').value,7897);
+ assert.match(get('museSaved').textContent,/Token saved/);assert.equal(get('museProxyPort').value,7897);
  assert.equal(get('retryMuse').hidden,false);assert.equal(posts().length,savedWrites,'read failure never clears configuration');
  // A cold failed read cannot turn blank fields into a request to clear a saved proxy.
  vm.runInContext('museConfigured=false;museLoaded=false;museProxyEdited=false',context);
  get('museProxyHost').value='';get('museProxyPort').value='';await context.loadMuse();await get('saveMuse').onclick();
- assert.equal(posts().length,savedWrites);assert.match(get('museStatus').textContent,/重新读取/);
+ assert.equal(posts().length,savedWrites);assert.match(get('museStatus').textContent,/Reload the saved Muse settings/);
  failMuseLoad=false;await get('retryMuse').onclick();
  assert.equal(get('museProxyHost').value,'192.168.1.20');assert.equal(get('museProxyPort').value,7897);
  assert.equal(get('retryMuse').hidden,true);
@@ -171,7 +171,7 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  get('museProxyPort').value='8080';failMuseLoad=true;
  const readsBeforeSave=requests.filter(r=>r.url.startsWith('/api/muse')&&!r.options.method).length;
  await get('saveMuse').onclick();
- assert.match(get('museSaved').textContent,/192\.168\.1\.20:8080/);assert.match(get('museStatus').textContent,/已保存/);
+ assert.match(get('museSaved').textContent,/192\.168\.1\.20:8080/);assert.match(get('museStatus').textContent,/Saved/);
  assert.equal(requests.filter(r=>r.url.startsWith('/api/muse')&&!r.options.method).length,readsBeforeSave);
  failMuseLoad=false;
  get('museProxyHost').value='';await get('saveMuse').onclick();
@@ -197,25 +197,25 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.equal(posts().filter(r=>r.url.startsWith('/api/muse')).length,proxyPosts,'unchanged optional Muse configuration is not rewritten');
  // Both document-picker fallbacks use the same preview and binary save paths.
  get('fileFallback').files=[{size:1000}];await get('fileFallback').onchange();
- assert.equal(get('photoTools').hidden,false);assert.match(get('avatarStatus').textContent,/已选择/);
+ assert.equal(get('photoTools').hidden,false);assert.match(get('avatarStatus').textContent,/Selected/);
  get('shareFileFallback').files=[{size:1000}];await get('shareFileFallback').onchange();
- assert.equal(get('sharec').hidden,false);assert.match(get('shareStatus').textContent,/已选择/);
+ assert.equal(get('sharec').hidden,false);assert.match(get('shareStatus').textContent,/Selected/);
  const beforePickerPosts=posts().length;
- get('file').onclick();assert.match(get('avatarStatus').textContent,/正在打开选择器/);
- get('file').oncancel();assert.match(get('avatarStatus').textContent,/保留之前/);
- get('shareFileFallback').oncancel();assert.match(get('shareStatus').textContent,/保留之前/);
- get('fileFallback').files=[{size:0}];await get('fileFallback').onchange();assert.match(get('avatarStatus').textContent,/文件为空/);
- get('fileFallback').files=[{size:21*1024*1024}];await get('fileFallback').onchange();assert.match(get('avatarStatus').textContent,/超过 20 MB/);
+ get('file').onclick();assert.match(get('avatarStatus').textContent,/Opening the picker/);
+ get('file').oncancel();assert.match(get('avatarStatus').textContent,/Previous selection kept/);
+ get('shareFileFallback').oncancel();assert.match(get('shareStatus').textContent,/Previous selection kept/);
+ get('fileFallback').files=[{size:0}];await get('fileFallback').onchange();assert.match(get('avatarStatus').textContent,/file is empty/);
+ get('fileFallback').files=[{size:21*1024*1024}];await get('fileFallback').onchange();assert.match(get('avatarStatus').textContent,/over 20 MB/);
  get('shareFileFallback').files=[{size:1000}];imageMode='error';await get('shareFileFallback').onchange();
- assert.match(get('shareStatus').textContent,/无法读取图片/);assert.equal(get('shareStatus').dataset.error,'true');
+ assert.match(get('shareStatus').textContent,/read the image/);assert.equal(get('shareStatus').dataset.error,'true');
  imageMode='stall';get('fileFallback').files=[{size:1000}];
  const pendingImage=get('fileFallback').onchange();await get('save').onclick();
  assert.equal(posts().length,beforePickerPosts,'unreadable/loading images must not send settings or finish');
- assert.match(get('saveStatus').textContent,/图片还在读取/);
+ assert.match(get('saveStatus').textContent,/Images are still loading/);
  const imageTimeout=[...timers.values()].find(t=>t.ms===15000);assert.ok(imageTimeout);imageTimeout.fn();await pendingImage;
- assert.match(get('avatarStatus').textContent,/读取图片超时/);
+ assert.match(get('avatarStatus').textContent,/Reading the image timed out/);
  imageMode='ok';await get('fileFallback').onchange();
- assert.match(get('avatarStatus').textContent,/已选择/,'retry recovers after decode timeout');
+ assert.match(get('avatarStatus').textContent,/Selected/,'retry recovers after decode timeout');
  await get('save').onclick();assert.equal(get('step3').hidden,false);
  assert.equal(posts().filter(r=>r.url.startsWith('/api/avatar')).at(-1).options.body.byteLength,6664);
  assert.equal(posts().filter(r=>r.url.startsWith('/api/share')).at(-1).options.body.type,'image/jpeg');
@@ -230,11 +230,11 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  assert.deepEqual({city:profile.city,region:profile.region,radio_city:profile.radio_city,country_code:profile.country_code,lat:profile.lat,lon:profile.lon},
      {city:'珠海',region:'广东',radio_city:'珠海',country_code:'CN',lat:'22.2707',lon:'113.5767'});
  get('citySearch').value='不存在的地点';get('citySearch').oninput();
- assert.match(get('cityStatus').textContent,/没有找到/);assert.equal(get('city').value,zhuhai[0],'search does not erase the saved choice');
+ assert.match(get('cityStatus').textContent,/No matching places/);assert.equal(get('city').value,zhuhai[0],'search does not erase the saved choice');
  const chaoyang=cityCatalog.filter(c=>c[1]==='朝阳');assert.ok(chaoyang.length>1);
  assert.equal(new Set(chaoyang.map(c=>c[0])).size,chaoyang.length);
  get('city').value='__custom';get('city').onchange();get('customCity').value='测试新区';get('customLat').value='91';get('customLon').value='113.6';
- let beforeInvalid=posts().length;await get('save').onclick();assert.equal(posts().length,beforeInvalid);assert.match(get('saveStatus').textContent,/有效/);
+ let beforeInvalid=posts().length;await get('save').onclick();assert.equal(posts().length,beforeInvalid);assert.match(get('saveStatus').textContent,/valid latitude/);
  get('customLat').value='';get('customLon').value='';await get('save').onclick();
  profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);assert.equal(profile.city,'测试新区');assert.equal(profile.lat,'');
  get('city').value='';get('city').onchange();await get('save').onclick();
@@ -243,7 +243,7 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  const savedCity={city:'珠海',region:'广东',radio_city:'珠海',country_code:'CN',lat:'22.2707',lon:'113.5767'};
  savedProfile={...savedProfile,...savedCity};
  vm.runInContext('cities=[]',context);failCities=true;await context.load();
- assert.match(get('cityStatus').textContent,/目录未能读取/);
+ assert.match(get('cityStatus').textContent,/city directory/);
  assert.equal(get('city').value,'__saved');assert.match(get('city').selectedOptions[0].text,/珠海/);
  assert.equal(get('customCityFields').hidden,true);assert.equal(get('retryCities').hidden,false);
  assert.deepEqual(JSON.parse(JSON.stringify(context.selectedCityProfile())),savedCity);
@@ -277,16 +277,17 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  let callbacks=null;phoneWindow.isSecureContext=true;
  phoneNavigator.geolocation={getCurrentPosition(ok,fail,options){callbacks={ok,fail};assert.equal(options.timeout,20000);assert.equal(options.enableHighAccuracy,true)}};
  get('locate').onclick();assert.equal(get('locate').disabled,true);callbacks.ok({coords:{latitude:lat,longitude:lon,accuracy:12}});
- assert.equal(get('city').value,target[0]);assert.match(get('locationStatus').textContent,/附近地点/);
+ assert.equal(get('city').value,target[0]);assert.match(get('locationStatus').textContent,/Nearby:/);
  profile=context.selectedCityProfile();assert.equal(profile.lat,lat.toFixed(6));assert.equal(profile.lon,lon.toFixed(6));assert.equal(profile.radio_city,'珠海');
  await get('save').onclick();profile=JSON.parse(posts().filter(r=>r.url.startsWith('/api/profile')).at(-1).options.body);assert.equal(profile.lat,lat.toFixed(6));
  // Restoring a nearby location must never snap actual phone coordinates to the city centre.
  context.restoreCity({...profile});assert.equal(context.selectedCityProfile().lat,lat.toFixed(6));
- get('locate').onclick();callbacks.fail({code:1});assert.match(get('locationStatus').textContent,/权限/);assert.equal(context.selectedCityProfile().lat,lat.toFixed(6));
+ get('locate').onclick();callbacks.fail({code:1});assert.match(get('locationStatus').textContent,/permission denied/);assert.equal(context.selectedCityProfile().lat,lat.toFixed(6));
  get('locate').onclick();const stale=callbacks;get('city').value=zhuhai[0];get('city').onchange();stale.ok({coords:{latitude:lat,longitude:lon,accuracy:12}});assert.equal(get('city').value,zhuhai[0]);
- get('locate').onclick();callbacks.fail({code:3});assert.match(get('locationStatus').textContent,/超时/);assert.equal(get('locate').disabled,false);
- assert.throws(()=>context.applyPhonePosition(91,lon,2),/无效/);assert.throws(()=>context.applyPhonePosition(lat,lon,60000),/范围太大/);assert.throws(()=>context.applyPhonePosition(0,0,2),/没有目录地点/);
- phoneWindow.isSecureContext=false;get('locate').onclick();assert.match(get('locationStatus').textContent,/入口尚未启用/);
+ get('locate').onclick();callbacks.fail({code:3});assert.match(get('locationStatus').textContent,/timed out/);assert.equal(get('locate').disabled,false);
+ assert.throws(()=>context.applyPhonePosition(91,lon,2),/Invalid location/);assert.throws(()=>context.applyPhonePosition(lat,lon,60000),/too imprecise/);
+assert.equal(context.applyPhonePosition(0,0,2),null,'far points switch to a custom city');assert.equal(get('customCountry').value,'');get('city').value=zhuhai[0];get('city').onchange();
+ phoneWindow.isSecureContext=false;get('locate').onclick();assert.match(get('locationStatus').textContent,/isn’t set up/);
  // Real HTTP hotspot uses the HTTPS helper: origin + popup + nonce all must match.
  get('locate').dataset.helper='https://location.example/phone-location.html';const popup={};let opened='';phoneWindow.open=url=>{opened=url;return popup};
  get('locate').onclick();const helper=new URL(opened),params=new URLSearchParams(helper.hash.slice(1));assert.equal(params.get('origin'),'http://192.168.4.1');assert.ok(!opened.includes('314159'),'device token never leaves the hotspot');
@@ -297,15 +298,15 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  context.receiveLocation({source:popup,origin:helper.origin,data});assert.equal(get('city').value,target[0]);assert.equal(get('locate').disabled,false);
  get('city').value=zhuhai[0];get('city').onchange();context.receiveLocation({source:popup,origin:helper.origin,data});assert.equal(get('city').value,zhuhai[0],'late/replayed helper result is ignored');
  get('locationCode').value='PPOS:'+lat.toFixed(6)+','+lon.toFixed(6)+',12';get('importLocation').onclick();assert.equal(get('city').value,target[0]);
- get('locationCode').value='PPOS:91,113,10';get('importLocation').onclick();assert.match(get('locationStatus').textContent,/无效/);
- phoneWindow.open=()=>null;get('locate').onclick();assert.match(get('locationStatus').textContent,/新窗口/);
- get('locate').dataset.helper='http://location.example';get('locate').onclick();assert.match(get('locationStatus').textContent,/入口尚未启用/);
+ get('locationCode').value='PPOS:91,113,10';get('importLocation').onclick();assert.match(get('locationStatus').textContent,/Invalid location/);
+ phoneWindow.open=()=>null;get('locate').onclick();assert.match(get('locationStatus').textContent,/Allow pop-ups/);
+ get('locate').dataset.helper='http://location.example';get('locate').onclick();assert.match(get('locationStatus').textContent,/isn’t set up/);
  // Real gallery state: compressed blobs only, stable slots, order/delete and retry.
  await context.loadCards();
  get('shareFile').files=Array.from({length:6-gallery.length},()=>({size:1000}));await get('shareFile').onchange();
  assert.equal(vm.runInContext('cards.length',context),6);
  assert.equal(vm.runInContext('shareImg',context),null,'original bitmap released after compression');
- get('shareFile').files=[{size:1000}];await get('shareFile').onchange();assert.match(get('shareStatus').textContent,/最多保存 6/);
+ get('shareFile').files=[{size:1000}];await get('shareFile').onchange();assert.match(get('shareStatus').textContent,/Up to 6 images/);
  await context.saveCards();assert.equal(gallery.length,6);
  const original=gallery.map(c=>c.slot);context.moveCard(5,-1);await context.saveCards();assert.equal(gallery[4].slot,original[5]);
  context.removeCard(0);await context.saveCards();assert.equal(gallery.length,5);
@@ -317,7 +318,7 @@ const posts=()=>requests.filter(r=>r.options.method==='POST');
  qualityAttempts=[];blobBytes=q=>q>.48?30000:24000;get('shareFile').files=[{size:1000}];await get('shareFile').onchange();
  assert.deepEqual(qualityAttempts,[.86,.78,.68,.58,.48]);assert.equal(vm.runInContext('cards.at(-1).bytes',context),24000);
  context.removeCard(5);blobBytes=30000;qualityAttempts=[];get('shareFile').files=[{size:1000}];await get('shareFile').onchange();
- assert.match(get('shareStatus').textContent,/压缩后仍较大/);assert.equal(vm.runInContext('cards.length',context),5);
+ assert.match(get('shareStatus').textContent,/too complex/);assert.equal(vm.runInContext('cards.length',context),5);
  assert.equal(qualityAttempts.length,7);
  // Native chooser contracts: batch inputs stay multiple; replacement is independent.
 const batchTag=html.match(/<input[^>]*id="shareFile"[^>]*>/)[0];
@@ -329,7 +330,7 @@ blobBytes=20000;await context.loadCards();context.chooseReplacement(gallery[0].s
 get('shareFile').onclick();get('shareFile').files=[{size:1000,type:'image/png'}];await get('shareFile').onchange();
 assert.equal(vm.runInContext('cards.length',context),6,'batch adds a card instead of replacing an old one');
 context.removeCard(5);get('shareFile').files=[{size:1000,type:'application/pdf'}];await get('shareFile').onchange();
-assert.match(get('shareStatus').textContent,/不支持文档或视频/);assert.equal(vm.runInContext('cards.length',context),5);
+assert.match(get('shareStatus').textContent,/aren’t supported/);assert.equal(vm.runInContext('cards.length',context),5);
 get('shareFileFallback').onclick();get('shareFileFallback').files=[{size:1000,type:'image/png'}];await get('shareFileFallback').onchange();
 assert.equal(vm.runInContext('cards.length',context),6);
 // A selected filename remains visible after processing; retry resets it on click.
@@ -339,16 +340,16 @@ get('shareFile').files=[{size:1000,type:'image/png'}];await get('shareFile').onc
 assert.equal(get('shareFile').value,'C:\\fakepath\\card.png');
 context.removeCard(5);get('shareFile').onclick();assert.equal(get('shareFile').value,'');
 get('shareFile').files=[];await get('shareFile').onchange();
-assert.match(get('shareStatus').textContent,/保留之前/);
+assert.match(get('shareStatus').textContent,/Kept your previous cards/);
 // Reading and encoding are separate stages; stalled encoding can be retried.
 const originalToBlob=get('sharec').toBlob;let lateEncode;
 get('sharec').toBlob=cb=>{lateEncode=cb};
 get('shareFile').value='C:\\fakepath\\card.png';get('shareFile').files=[{size:1000,type:'image/png'}];
 const stalledEncoding=get('shareFile').onchange();await flush();await flush();
-assert.match(get('shareStatus').textContent,/正在压缩/);assert.equal(vm.runInContext('cardBusy',context),true);
+assert.match(get('shareStatus').textContent,/Compressing/);assert.equal(vm.runInContext('cardBusy',context),true);
 const encodingTimeout=[...timers.values()].find(t=>t.ms===10000);assert.ok(encodingTimeout);
 encodingTimeout.fn();await stalledEncoding;
-assert.match(get('shareStatus').textContent,/图片压缩超时/);
+assert.match(get('shareStatus').textContent,/compression timed out/);
 assert.equal(vm.runInContext('cardBusy',context),false);assert.equal(vm.runInContext('shareImg',context),null);
 assert.equal(get('shareFile').value,'C:\\fakepath\\card.png','timeout must not erase the selected filename');
 assert.equal(vm.runInContext('cards.length',context),5);
@@ -366,11 +367,32 @@ for(const encode of [cb=>cb(null),cb=>cb(new Blob(['png'],{type:'image/png'})),(
 }
 get('sharec').toBlob=originalToBlob;imageMode='stall';
 const stalledReading=get('shareFile').onchange();await flush();
-assert.match(get('shareStatus').textContent,/正在读取/);
+assert.match(get('shareStatus').textContent,/Reading 1/);
 const readingTimeout=[...timers.values()].find(t=>t.ms===15000);assert.ok(readingTimeout);
 readingTimeout.fn();await stalledReading;imageMode='ok';
-assert.match(get('shareStatus').textContent,/读取图片超时/);assert.equal(vm.runInContext('cardBusy',context),false);
+assert.match(get('shareStatus').textContent,/Reading the image timed out/);assert.equal(vm.runInContext('cardBusy',context),false);
 assert.ok(html.indexOf('id="shareStatus"')<html.indexOf('id="cardList"'),'picker feedback precedes the gallery');
+
+// UK custom city: GB survives the payload and a page reload, and a GPS point
+// far from the China city list fills the custom fields instead of snapping
+// to a distant catalogue city.
+context.applyPhonePosition(51.5074,-0.1278,20);
+assert.equal(get('city').value,'__custom');
+assert.equal(get('customLat').value,'51.507400');assert.equal(get('customLon').value,'-0.127800');
+assert.equal(get('customCountry').value,'GB');assert.equal(get('customCity').value,'');
+assert.match(get('locationStatus').textContent,/United Kingdom/);
+assert.throws(()=>context.selectedCityProfile(),/Enter a city name/);
+get('customCity').value='London';
+let uk=context.selectedCityProfile();
+assert.deepEqual({city:uk.city,lat:uk.lat,lon:uk.lon,country_code:uk.country_code},
+    {city:'London',lat:'51.507400',lon:'-0.127800',country_code:'GB'});
+context.restoreCity({city:'London',lat:'51.5074',lon:'-0.1278',region:'',radio_city:'London',country_code:'GB'});
+assert.equal(get('city').value,'__custom');assert.equal(get('customCountry').value,'GB');
+assert.equal(get('customCity').value,'London');
+assert.equal(context.selectedCityProfile().country_code,'GB');
+context.applyPhonePosition(-33.87,151.21,20);
+assert.equal(get('customCountry').value,'','points outside the UK box leave the country unspecified');
+
 console.log('Image feedback: filename preservation, distinct decode/encode stages, encoding timeout/retry/late callback, MIME/null/exception recovery: PASS');
 console.log('Multiselect: unfiltered multiple file input, multiple photo alternative, separate single replacement, cancelled replacement isolation and non-image rejection: PASS');
  console.log('Card gallery: six-image limit, sequential compression, released original bitmaps, quality ladder, reject oversized, stable slots, reorder/delete and partial-save retry: PASS');
