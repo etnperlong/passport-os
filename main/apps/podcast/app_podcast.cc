@@ -1069,9 +1069,9 @@ void on_key(uint8_t button, app_btn_event_t event, uint16_t) {
 
 extern const passport_app_t g_podcast_app = {
     .id = APP_ID_PODCAST,
-    .name = "播客",
+    .name = "Podcasts",
     .en_name = "PODCAST",
-    .desc = "热门发现与断点续播",
+    .desc = "Chinese podcasts (Ximalaya)",
     .tag = "Wi-Fi",
     .theme_color = 0xC18DD9,
     .init = nullptr,

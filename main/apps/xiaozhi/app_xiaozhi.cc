@@ -1028,10 +1028,10 @@ void xiaozhi_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
 
 const passport_app_t g_xiaozhi_app = {
     .id = APP_ID_XIAOZHI,
-    .name = "小智 AI",
+    .name = "Xiaozhi AI",
     .en_name = "XIAOZHI",
-    .desc = "与小智连续语音对话\n联网使用，自动断句",
-    .tag = "直连",
+    .desc = "Voice chat with Xiaozhi\nChinese, needs internet",
+    .tag = "Direct",
     .theme_color = 0x38BDF8,
     .init = xiaozhi_app_init,
     .start = xiaozhi_app_start,

@@ -276,7 +276,7 @@ void key(uint8_t button, app_btn_event_t event, uint16_t) {
 }
 }
 extern const passport_app_t g_muse_app = {
-    .id = APP_ID_MUSE, .name = "Muse", .en_name = "MUSE", .desc = "语音交给你的 Muse",
-    .tag = "需代理", .theme_color = 0x8DA7B0,
+    .id = APP_ID_MUSE, .name = "Muse", .en_name = "MUSE", .desc = "Voice notes for your Muse",
+    .tag = "Needs proxy", .theme_color = 0x8DA7B0,
     .init = init, .start = start, .stop = stop, .on_key = key,
 };

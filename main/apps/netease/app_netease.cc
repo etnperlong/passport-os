@@ -1165,9 +1165,9 @@ void model_unlock() { xSemaphoreGive(s_lock); }
 extern const passport_app_t g_netease_app;
 const passport_app_t g_netease_app = {
     .id = APP_ID_NETEASE,
-    .name = "音乐播放器",
+    .name = "Music",
     .en_name = "MUSIC",
-    .desc = "扫码登录，收听我的歌单",
+    .desc = "Chinese music service\nScan QR to sign in",
     .tag = "Wi-Fi",
     .theme_color = 0xE60026,
     .init = netease::app_init,

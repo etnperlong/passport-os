@@ -115,8 +115,8 @@ bool power_battery_tick(void) {
             // Session-only dimming; the saved brightness returns after a charge and reboot.
             bsp_display_set_master_brightness(battery_brightness(soc, bsp_display_get_master_brightness()));
             // Silent by user request (2026-11-21): on-screen notice and dimming only, no beep.
-            show_notice(critical ? "电量低于 5%\n即将自动关机，请立即充电"
-                                 : "电量低于 10%\n已调暗屏幕，请尽快充电", 4000);
+            show_notice(critical ? "Battery below 5%\nPower off soon, charge"
+                                 : "Battery below 10%\nDimmed, please charge", 4000);
             return false;
         }
         case BATTERY_SHUTDOWN:
@@ -135,11 +135,11 @@ void power_hold(uint8_t stage) {
             break;
         case 1:
             s_hold_hint = true;
-            show_notice("继续按住关机\n松开取消", 0);
+            show_notice("Hold to power off\nRelease to cancel", 0);
             break;
         case 2:
-            power_off("已关机\n按住上键 1 秒开机");
+            power_off("Powered off\nHold Up 1 s to turn on");
         default:
-            power_off("电量耗尽，已关机\n充电后按住上键开机");
+            power_off("Battery empty, off\nCharge, then hold Up");
     }
 }

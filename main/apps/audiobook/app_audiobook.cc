@@ -1261,9 +1261,9 @@ size_t read_shelf_summary(ShelfItem *out, size_t cap) {
 
 extern const passport_app_t g_audiobook_app = {
     .id = APP_ID_AUDIOBOOK,
-    .name = "听书",
+    .name = "Audiobooks",
     .en_name = "AUDIOBOOK",
-    .desc = "长篇有声书与睡前定时",
+    .desc = "Chinese audiobooks, sleep timer",
     .tag = "Wi-Fi",
     .theme_color = 0xD9A86C,
     .init = nullptr,

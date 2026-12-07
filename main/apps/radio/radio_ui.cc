@@ -955,14 +955,14 @@ void build_easter_egg(const char *message) {
 
 void update_wifi_list(const WifiNetworkView *networks, std::size_t count,
                       std::size_t selected, bool scanning, bool can_cancel) {
-    const char *state_text = scanning ? "正在寻找网络" :
-                             count ? "选择网络后输入密码" : "未找到网络 · 确定重试";
+    const char *state_text = scanning ? "Searching for networks" :
+                             count ? "Choose a network" : "No networks · OK to retry";
     lv_label_set_text(s_wifi_state, state_text);
     lv_obj_set_style_text_color(s_wifi_state,
                                 lv_color_hex(scanning ? kAmber : kMuted), 0);
     if (s_wifi_list_hint) {
         lv_label_set_text(s_wifi_list_hint,
-                          can_cancel ? "上下选择 · 长按确定返回" : "上下选择 · 确定连接");
+                          can_cancel ? "Up/Down · Hold OK: back" : "Up/Down · OK: connect");
     }
 
     const std::size_t first = count <= kWifiVisibleRows
@@ -1010,7 +1010,7 @@ void build_wifi_list(const WifiNetworkView *networks, std::size_t count,
     reset_transient_objects(Page::WifiList);
     // The compact UI font contains the complete setup vocabulary. The larger
     // station-title font intentionally contains only station-name glyphs.
-    make_label(s_screen, "无线网络", 12, 12, 216, kText, &ui_font_20);
+    make_label(s_screen, "Wi-Fi networks", 12, 12, 216, kText, &ui_font_20);
     s_wifi_state = make_label(s_screen, "", 12, 42, 216, kMuted);
     set_centered(s_wifi_state);
 
@@ -1031,8 +1031,8 @@ void build_wifi_list(const WifiNetworkView *networks, std::size_t count,
     s_wifi_list_hint = make_label(s_screen, "", 12, 279, 216, UI_TEXT);
     set_centered(s_wifi_list_hint);
     char portal[96];
-    if (setup_ap_ssid && setup_ap_ssid[0]) std::snprintf(portal, sizeof(portal), "手机连 %s", setup_ap_ssid);
-    else std::snprintf(portal, sizeof(portal), "长按下返回");
+    if (setup_ap_ssid && setup_ap_ssid[0]) std::snprintf(portal, sizeof(portal), "Join %s", setup_ap_ssid);
+    else std::snprintf(portal, sizeof(portal), "Hold Down: back");
     lv_obj_t *hint = make_label(s_screen, portal, 12, 300, 216, UI_MUTED,
                                 &buddy_font_16);
     set_centered(hint);
@@ -1049,7 +1049,7 @@ void update_wifi_keyboard(const char *ssid, std::size_t password_length,
     const std::size_t stars = std::min<std::size_t>(password_length, 38);
     std::memset(password, '*', stars);
     password[stars] = '\0';
-    lv_label_set_text(s_wifi_password_mask, password_length ? password : "输入密码");
+    lv_label_set_text(s_wifi_password_mask, password_length ? password : "Enter password");
     lv_obj_set_style_text_color(s_wifi_password_mask,
                                 lv_color_hex(password_length ? kText : kMuted), 0);
 
@@ -1084,15 +1084,15 @@ void update_wifi_keyboard(const char *ssid, std::size_t password_length,
 
     char navigation[112];
     const char *selected_key = key_count > 0 ? radio_ui_wifi_key(page, selected) : "";
-    const char *action = std::strcmp(selected_key, " ") == 0 ? "确定输入空格" :
-        std::strcmp(selected_key, "DEL") == 0 ? (password_length ? "确定删除一位" : "确定返回网络列表") :
-        std::strcmp(selected_key, "GO") == 0 ? "确定连接网络" :
-        std::strcmp(selected_key, "ABC") == 0 ? "确定切换大写字母" :
-        std::strcmp(selected_key, "abc") == 0 ? "确定切换小写字母" :
-        std::strcmp(selected_key, "123") == 0 ? "确定切换数字符号" :
-        std::strcmp(selected_key, "#+=") == 0 ? "确定查看更多符号" : nullptr;
+    const char *action = std::strcmp(selected_key, " ") == 0 ? "OK: type space" :
+        std::strcmp(selected_key, "DEL") == 0 ? (password_length ? "OK: delete one" : "OK: back to networks") :
+        std::strcmp(selected_key, "GO") == 0 ? "OK: connect" :
+        std::strcmp(selected_key, "ABC") == 0 ? "OK: uppercase" :
+        std::strcmp(selected_key, "abc") == 0 ? "OK: lowercase" :
+        std::strcmp(selected_key, "123") == 0 ? "OK: numbers" :
+        std::strcmp(selected_key, "#+=") == 0 ? "OK: more symbols" : nullptr;
     if (action) std::snprintf(navigation, sizeof(navigation), "%s", action);
-    else std::snprintf(navigation, sizeof(navigation), "确定输入 %s · 已输 %u 位",
+    else std::snprintf(navigation, sizeof(navigation), "OK: type %s · %u typed",
                        selected_key, (unsigned)password_length);
     lv_label_set_text(s_wifi_keyboard_status,
                       status && status[0] ? status : navigation);
@@ -1104,13 +1104,13 @@ void build_wifi_keyboard(const char *ssid, std::size_t password_length,
                          WifiKeyboardPage page, std::size_t selected,
                          const char *status) {
     reset_transient_objects(Page::WifiKeyboard);
-    make_label(s_screen, "输入密码", 12, 10, 216, kText, &ui_font_20);
+    make_label(s_screen, "Enter password", 12, 10, 216, kText, &ui_font_20);
     s_wifi_keyboard_network = make_label(s_screen, "", 12, 39, 216, kAmber,
                                           &buddy_font_16);
     set_centered(s_wifi_keyboard_network);
 
     lv_obj_t *password_box = make_box(s_screen, 18, 66, 204, 34, kPanel, 6);
-    s_wifi_password_mask = make_label(password_box, "输入密码", 8, 8, 188, kMuted,
+    s_wifi_password_mask = make_label(password_box, "Enter password", 8, 8, 188, kMuted,
                                       &buddy_font_16);
     set_centered(s_wifi_password_mask);
 
@@ -1135,21 +1135,21 @@ void build_wifi_keyboard(const char *ssid, std::size_t password_length,
     make_taskbar(s_screen);
     s_wifi_keyboard_status = make_label(s_screen, "", 12, 279, 216, UI_TEXT);
     set_centered(s_wifi_keyboard_status);
-    lv_obj_t *hint = make_label(s_screen, "上下移动 · 长按下返回", 12, 300, 216, UI_MUTED);
+    lv_obj_t *hint = make_label(s_screen, "Hold Down: back", 12, 300, 216, UI_MUTED);
     set_centered(hint);
     update_wifi_keyboard(ssid, password_length, page, selected, status);
 }
 
 void build_wifi_connecting(const char *ssid, const char *detail, bool success = false) {
     reset_transient_objects(Page::WifiConnecting);
-    make_label(s_screen, success ? "无线网络已连接" : "正在连接无线网络", 12, 37, 216, kText,
+    make_label(s_screen, success ? "Wi-Fi connected" : "Connecting to Wi-Fi", 12, 37, 216, kText,
                &buddy_font_16);
     lv_obj_t *network = make_label(s_screen, passport::ssid_display(ssid ? ssid : "WIFI", &buddy_font_16).c_str(), 12, 102, 216,
                                    kAmber, ssid_font(ssid));
     set_centered(network);
     s_pair_dot = make_box(s_screen, 108, 151, 24, 24, kAmber, LV_RADIUS_CIRCLE);
     if (success) lv_obj_add_flag(s_pair_dot, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_t *message = make_label(s_screen, detail ? detail : "正在连接",
+    lv_obj_t *message = make_label(s_screen, detail ? detail : "Connecting",
                                    12, 205, 216, kMuted);
     set_centered(message);
 }
@@ -1292,7 +1292,7 @@ const char *radio_ui_wifi_key(WifiKeyboardPage page, std::size_t index) {
 
 void radio_ui_show_wifi_success(const char *ssid) {
     if (!s_screen || !bsp_lvgl_lock(500)) return;
-    build_wifi_connecting(ssid, "连接成功 · 确定返回", true);
+    build_wifi_connecting(ssid, "Connected · OK: back", true);
     lv_screen_load(s_screen);
     if (s_ui_timer) lv_timer_pause(s_ui_timer);
     bsp_lvgl_unlock();
