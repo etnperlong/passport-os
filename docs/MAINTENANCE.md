@@ -33,6 +33,8 @@ idf.py -B build merge-bin -o FoloToy-AI-Passport-full.bin
 python3 tools/verify_firmware.py build
 ```
 
+自建小智服务器：本地构建时设置 `PASSPORT_XIAOZHI_OTA_URL=http://<服务器>:<端口>/xiaozhi/ota/ bash build.sh`（只接受 http/https，地址只进 `build/` 生成头文件，不进源码）；此构建不再回落官方服务器或其缓存，服务器连不上时显示「无法连接服务器」。`bash build.sh release` 是发布配置，始终使用官方服务器并由 `verify_firmware.py --public` 校验；装自建地址的固件请用本地构建并执行 `python3 tools/verify_firmware.py build`。
+
 首页界面可在电脑上预览：`bash tools/home_preview.sh`（需先完成一次固件构建以获得 managed_components；用真实 `app_home.cc`、字库与主题经 LVGL 软件渲染 5 套主题，输出到 `output/home-preview/`；`--live` 联网取伦敦实时天气，默认用 `tools/home_preview_mocks/` 内样例）。
 
 `python3 tools/check_repo.py --firmware-fork` 做仓库检查；`bash tools/validate.sh --static` 还会运行 actionlint 和完整主机测试，首次缺工具时安装脚本需要联网。Git 关联与当前审阅分支以 `docs/CURRENT.md` 为准。
