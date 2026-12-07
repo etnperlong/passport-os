@@ -1,4 +1,4 @@
-// 首页天气:Open-Meteo(免 API Key)当前温度+WMO 天气码,映射为中文短语。
+// 首页天气:Open-Meteo(免 API Key)当前温度+WMO 天气码,映射为英文短语。
 // 坐标由上传网页在浏览器端完成地理编码后写入资料,设备端只发一次小请求。
 // 上次成功结果缓存到 NVS,无网开机也能显示最近一次天气。
 #pragma once
@@ -43,20 +43,17 @@ void home_weather_init(void);
 
 bool home_weather_get(home_weather_t *out);
 
-// WMO 码 → 中文短语(全部在 buddy 字体字库内)。
+// WMO 码 → 英文短语(全部在 buddy 字体字库内,最长 7 字符)。
 const char *home_weather_code_text(uint16_t code);
 
-// 蒲福风级:km/h → 0..12。
-int home_weather_beaufort(uint8_t wind_kmh);
-
-// 风向 → 中文方位("北风"/"东南风";静风返回"无风")。字形均在 buddy 字库内。
+// 风向 → 英文方位("N"/"NE"/…)。ASCII,均在 buddy 字库内。
 const char *home_weather_wind_dir_text(uint16_t deg);
 
 // 阻塞拉取(lat/lon 为十进制字符串)。在首页后台任务里调用,勿持 LVGL 锁。
 esp_err_t home_weather_refresh(const char *lat, const char *lon);
 
-// 数据年龄短语:"刚刚"/"25分钟前"/"3小时前"/"2天前";updated_at 或 now 未知时
-// 返回 "离线数据"。纯函数,便于宿主测试。
+// 数据年龄短语:"Just now"/"25 min ago"/"3 h ago"/"2 d ago";updated_at 或 now 未知时
+// 返回 "Offline data"。纯函数,便于宿主测试。
 void home_weather_age_text(uint32_t updated_at, int64_t now, char *out, size_t capacity);
 
 // 每次成功刷新递增,UI 据此刷新天气行。

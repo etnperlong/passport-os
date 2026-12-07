@@ -97,8 +97,11 @@ int main(int argc,char **argv) {
     strcpy(zhuhai.city,"珠海");strcpy(zhuhai.region,"广东");strcpy(zhuhai.radio_city,"珠海");strcpy(zhuhai.country_code,"CN");
     strcpy(zhuhai.lat,"22.2707");strcpy(zhuhai.lon,"113.5767");
     assert(home_profile_set_text(&zhuhai)==ESP_OK);
+    strcpy(zhuhai.country_code,"GB");assert(home_profile_set_text(&zhuhai)==ESP_OK);
+    strcpy(zhuhai.country_code,"FR");assert(home_profile_set_text(&zhuhai)==ESP_ERR_INVALID_ARG);
+    strcpy(zhuhai.country_code,"CN");assert(home_profile_set_text(&zhuhai)==ESP_OK);
     assert(home_weather_refresh(zhuhai.lat,zhuhai.lon)==ESP_OK);
-    assert(strstr(last_url,"wind_direction_10m&timezone=auto"));
+    assert(strstr(last_url,"wind_direction_10m&models=ukmo_seamless&timezone=auto"));
     assert(home_weather_get(&weather)&&weather.temp_c==26&&weather.humidity==77);
     // Real clock in the host test: a fresh fetch is stamped and persisted.
     assert(weather.updated_at>=1700000000u&&tz_minutes==480&&tz_writes==0);
@@ -106,13 +109,13 @@ int main(int argc,char **argv) {
         const uint32_t stamp=weather.updated_at;
         home_weather_init();assert(home_weather_get(&weather)&&weather.updated_at==stamp);
         char age[24];
-        home_weather_age_text(stamp,stamp+30,age,sizeof(age));assert(!strcmp(age,"刚刚"));
-        home_weather_age_text(stamp,stamp+25*60,age,sizeof(age));assert(!strcmp(age,"25分钟前"));
-        home_weather_age_text(stamp,stamp+3*3600+5,age,sizeof(age));assert(!strcmp(age,"3小时前"));
-        home_weather_age_text(stamp,stamp+2*86400,age,sizeof(age));assert(!strcmp(age,"2天前"));
-        home_weather_age_text(0,stamp,age,sizeof(age));assert(!strcmp(age,"离线数据"));
-        home_weather_age_text(stamp,0,age,sizeof(age));assert(!strcmp(age,"离线数据"));
-        home_weather_age_text(stamp,stamp-100,age,sizeof(age));assert(!strcmp(age,"刚刚"));
+        home_weather_age_text(stamp,stamp+30,age,sizeof(age));assert(!strcmp(age,"Just now"));
+        home_weather_age_text(stamp,stamp+25*60,age,sizeof(age));assert(!strcmp(age,"25 min ago"));
+        home_weather_age_text(stamp,stamp+3*3600+5,age,sizeof(age));assert(!strcmp(age,"3 h ago"));
+        home_weather_age_text(stamp,stamp+2*86400,age,sizeof(age));assert(!strcmp(age,"2 d ago"));
+        home_weather_age_text(0,stamp,age,sizeof(age));assert(!strcmp(age,"Offline data"));
+        home_weather_age_text(stamp,0,age,sizeof(age));assert(!strcmp(age,"Offline data"));
+        home_weather_age_text(stamp,stamp-100,age,sizeof(age));assert(!strcmp(age,"Just now"));
     }
     // The device follows the city's UTC offset (India +5:30); junk offsets are ignored.
     weather_response="{\"utc_offset_seconds\":19800,\"current\":{\"temperature_2m\":30,\"weather_code\":0,\"relative_humidity_2m\":50,\"wind_speed_10m\":5,\"wind_direction_10m\":90}}";
@@ -196,7 +199,8 @@ int main(int argc,char **argv) {
     stall_host="//api.open-meteo.com/";before=http_count;start=now_us;
     assert(home_weather_refresh(zhuhai.lat,zhuhai.lon)==ESP_OK);
     assert(http_count==before+2&&now_us-start>=15000000&&now_us-start<16000000&&http_active==0);
-    assert(strstr(last_url,"https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=22.2707&longitude=113.5767&current="));
+    assert(strstr(last_url,"https://historical-forecast-api.open-meteo.com/v1/forecast?latitude=22.2707&longitude=113.5767&current=")
+           &&strstr(last_url,"models=ukmo_seamless"));
     before=http_count;assert(home_weather_refresh(zhuhai.lat,zhuhai.lon)==ESP_OK);
     assert(http_count==before+1&&strstr(last_url,"//historical-forecast-api.open-meteo.com/"));
     stall_host="//historical-forecast-api.open-meteo.com/";before=http_count;

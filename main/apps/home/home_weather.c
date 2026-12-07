@@ -141,26 +141,27 @@ uint32_t home_weather_version(void) {
 }
 
 const char *home_weather_code_text(uint16_t code) {
-    // 短语只由 buddy 字体已有的字组成(雨雪雾雷冰雹晴阴多云大小中等均已验证)
-    if (code == 0 || code == 1) return "晴";
-    if (code == 2) return "多云";
-    if (code == 3) return "阴";
-    if (code == 45 || code == 48) return "雾";
-    if (code >= 51 && code <= 55) return "毛毛雨";
-    if (code == 56 || code == 57) return "冻雨";
-    if (code == 61) return "小雨";
-    if (code == 63) return "中雨";
-    if (code == 65) return "大雨";
-    if (code == 66 || code == 67) return "冻雨";
-    if (code == 71 || code == 77) return "小雪";
-    if (code == 73) return "中雪";
-    if (code == 75) return "大雪";
-    if (code == 80 || code == 81) return "阵雨";
-    if (code == 82) return "强阵雨";
-    if (code == 85 || code == 86) return "阵雪";
-    if (code == 95) return "雷雨";
-    if (code == 96 || code == 99) return "雷雨冰雹";
-    return "未知";
+    // Short phrases so each fits the 52px weather label in buddy_font_16.
+    if (code == 0) return "Clear";
+    if (code == 1) return "Fair";
+    if (code == 2) return "Bright";  // partly cloudy, UK "bright spells"
+    if (code == 3) return "Cloudy";
+    if (code == 45 || code == 48) return "Fog";
+    if (code >= 51 && code <= 55) return "Drizzle";
+    if (code == 56 || code == 57) return "Sleet";
+    if (code == 61) return "Rain";
+    if (code == 63) return "Rain";
+    if (code == 65) return "Deluge";
+    if (code == 66 || code == 67) return "Sleet";
+    if (code == 71 || code == 77) return "Snow";
+    if (code == 73) return "Snow";
+    if (code == 75) return "Snow";
+    if (code == 80 || code == 81) return "Rain";
+    if (code == 82) return "Deluge";
+    if (code == 85 || code == 86) return "Snow";
+    if (code == 95) return "Storm";
+    if (code == 96 || code == 99) return "Hail";
+    return "N/A";
 }
 
 static void persist_cache(const home_weather_t *weather, const char *lat, const char *lon) {
@@ -179,19 +180,11 @@ static void persist_cache(const home_weather_t *weather, const char *lat, const 
     nvs_close(handle);
 }
 
-// 蒲福风级:km/h → 0..12 级,阈值来自国标蒲福风级表。
-int home_weather_beaufort(uint8_t wind_kmh) {
-    static const uint8_t kThresh[] = {1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118};
-    int level = 0;
-    while (level < 12 && wind_kmh >= kThresh[level]) ++level;
-    return level;
-}
-
-// 风向 16 点位就近归到 8 方位(北=0°,顺时针)。字形 东南西北风无 均在 buddy 字库内。
+// 风向 16 点位就近归到 8 方位(北=0°,顺时针)。
 const char *home_weather_wind_dir_text(uint16_t deg) {
     static const char *kDirs[8] = {
-        "北风", "东北风", "东风", "东南风",
-        "南风", "西南风", "西风", "西北风",
+        "N", "NE", "E", "SE",
+        "S", "SW", "W", "NW",
     };
     return kDirs[((deg + 23) % 360) / 45];
 }
@@ -199,14 +192,14 @@ const char *home_weather_wind_dir_text(uint16_t deg) {
 void home_weather_age_text(uint32_t updated_at, int64_t now, char *out, size_t capacity) {
     if (!out || !capacity) return;
     if (updated_at < EPOCH_VALID_MIN || now < EPOCH_VALID_MIN) {
-        snprintf(out, capacity, "离线数据");
+        snprintf(out, capacity, "Offline data");
         return;
     }
     const int64_t age = now > (int64_t)updated_at ? now - (int64_t)updated_at : 0;
-    if (age < 120) snprintf(out, capacity, "刚刚");
-    else if (age < 3600) snprintf(out, capacity, "%d分钟前", (int)(age / 60));
-    else if (age < 86400) snprintf(out, capacity, "%d小时前", (int)(age / 3600));
-    else snprintf(out, capacity, "%d天前", (int)(age / 86400 > 99 ? 99 : age / 86400));
+    if (age < 120) snprintf(out, capacity, "Just now");
+    else if (age < 3600) snprintf(out, capacity, "%d min ago", (int)(age / 60));
+    else if (age < 86400) snprintf(out, capacity, "%d h ago", (int)(age / 3600));
+    else snprintf(out, capacity, "%d d ago", (int)(age / 86400 > 99 ? 99 : age / 86400));
 }
 
 // 坐标所在地的 UTC 偏移(timezone=auto 时返回,含夏令时):设备时区跟着城市走,
@@ -358,7 +351,7 @@ esp_err_t home_weather_refresh(const char *lat, const char *lon) {
                  "https://%s/v1/forecast"
                  "?latitude=%s&longitude=%s"
                  "&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m"
-                 "&timezone=auto", kWeatherHosts[host], lat, lon);
+                 "&models=ukmo_seamless&timezone=auto", kWeatherHosts[host], lat, lon);
         err = fetch_current(url, lat, lon, weather_parse, WEATHER_HOST_TIMEOUT_MS);
         if (err == ESP_OK) {
             if (host != s_weather_host) ESP_LOGI(TAG, "Weather host switched to %s", kWeatherHosts[host]);
