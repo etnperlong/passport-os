@@ -13,7 +13,7 @@
 
 struct TestHttp { std::string url, body; std::size_t offset = 0; bool fail = false; };
 std::vector<std::string> queries;
-std::string city_fixture, province_fixture, state_fixture, ip_city;
+std::string city_fixture, bbc_fixture, province_fixture, state_fixture, ip_city;
 bool fail_dns = false, fail_first = false, fail_all = false, stopped = false, stop_on_read = false, fake_dns = false;
 unsigned ip_requests = 0, live_http = 0;
 uint32_t esp_random() { return 0; }
@@ -38,7 +38,8 @@ extern "C" esp_http_client_handle_t esp_http_client_init(const esp_http_client_c
         client->body = "{\"status\":\"success\",\"countryCode\":\"CN\",\"regionName\":\"Guangdong\",\"city\":\""+ip_city+"\"}";
     } else {
         queries.push_back(client->url);
-        if (client->url.find("name=广东") != std::string::npos) client->body = province_fixture;
+        if (client->url.find("name=BBC") != std::string::npos) client->body = bbc_fixture;
+        else if (client->url.find("name=广东") != std::string::npos) client->body = province_fixture;
         else if (client->url.find("state=") != std::string::npos) client->body = state_fixture;
         else client->body = city_fixture;
     }
@@ -70,7 +71,7 @@ std::string station(const std::string &name,const std::string &url,const std::st
 }
 void reset() {
     assert(live_http==0);queries.clear();ip_requests=0;fail_dns=fail_first=fail_all=stopped=stop_on_read=fake_dns=false;
-    ip_city="Zhuhai";city_fixture="[]";province_fixture="[]";state_fixture="[]";
+    ip_city="Zhuhai";city_fixture="[]";bbc_fixture="[]";province_fixture="[]";state_fixture="[]";
 }
 void unique(const RadioStation *s,std::size_t n) {
     for(std::size_t i=0;i<n;++i)for(std::size_t j=i+1;j<n;++j)assert(std::strcmp(s[i].url,s[j].url));
@@ -88,6 +89,8 @@ int main(int argc,char **argv) {
     assert(n==8&&ip_requests==0&&queries.size()==2);
     assert(!std::strcmp(stations[0].name,"珠海交通875")&&stations[0].frequency_decihz==875);
     assert(std::strstr(stations[0].description,"当地")&&std::strstr(stations[2].description,"省内"));unique(stations,n);
+    assert(queries[0].find("countrycode=CN")!=std::string::npos&&queries[0].find("codec=MP3")!=std::string::npos);
+    assert(queries[1].find("bitrateMax=96")!=std::string::npos);
 
     // Voice handover stops after finding its target; browsing still tops up.
     // A missing named station must keep looking in the province directory.
@@ -106,6 +109,36 @@ int main(int argc,char **argv) {
     province_fixture="["+station("重复","http://unique/live")+","+station("省台","http://province/live")+"]";
     n=radio_catalog_discover_location(preferred,stations,8,&location,cancel);
     assert(n==8&&queries.size()==3&&std::strstr(stations[2].description,"推荐"));unique(stations,n);
+
+    // UK profile: BBC query first, then the city as written; no province/state
+    // query, no CN defaulting, and AAC/HLS results may be offered.
+    RadioLocation uk_want={},uk_location={};
+    std::strcpy(uk_want.country_code,"GB");std::strcpy(uk_want.city,"London");
+    reset();
+    bbc_fixture="["+station("BBC Radio 2","http://bbc/r2.mp3")+","+
+        "{\"name\":\"BBC Radio 1\",\"url\":\"http://bbc/r1.m3u8\",\"codec\":\"AAC\",\"hls\":true},"+
+        "{\"name\":\"BBC Radio 3\",\"url\":\"http://bbc/r3.ogg\",\"codec\":\"OGG\"},"+
+        "{\"name\":\"BBC Radio 4\",\"url\":\"http://bbc/r4.m3u8\",\"codec\":\"\",\"hls\":true},"+
+        station("BBC Radio 5","http://bbc/r5.mp3")+","+station("BBC Radio 6","http://bbc/r6.mp3")+"]";
+    city_fixture="["+station("Capital London","http://london/capital.mp3")+","+
+        station("LBC London","http://london/lbc.mp3")+"]";
+    n=radio_catalog_discover_location(uk_want,stations,8,&uk_location,cancel);
+    assert(n==7&&queries.size()==2&&ip_requests==0);
+    assert(queries[0].find("countrycode=GB")!=std::string::npos&&queries[0].find("name=BBC")!=std::string::npos);
+    assert(queries[1].find("countrycode=GB")!=std::string::npos&&queries[1].find("name=London")!=std::string::npos);
+    for(const auto &q:queries){
+        assert(q.find("state=")==std::string::npos&&q.find("codec=MP3")==std::string::npos);
+        assert(q.find("bitrateMax=128")!=std::string::npos);
+    }
+    assert(std::strstr(stations[0].name,"BBC")&&std::strstr(stations[0].description,"BBC"));
+    assert(std::strstr(stations[5].description,"Local"));unique(stations,n);
+    assert(!std::strcmp(uk_location.country_code,"GB")&&!std::strcmp(uk_location.city,"London"));
+
+    // An empty UK directory falls back to the curated presets, still on GB.
+    reset();fail_all=true;
+    n=radio_catalog_discover_location(uk_want,stations,8,&uk_location,cancel);
+    assert(n==6&&queries.size()>=2&&queries[0].find("countrycode=GB")!=std::string::npos);
+    for(const auto &q:queries)assert(q.find("state=")==std::string::npos);
 
     reset();ip_city="Jiangmen";city_fixture="["+station("江门电台","http://jm/live")+"]";
     n=radio_catalog_discover(stations,8,&location,cancel);
@@ -153,5 +186,5 @@ int main(int argc,char **argv) {
         std::puts("Live directory fixtures through production parser: 2 Zhuhai + 6 province stations");
         for(std::size_t i=0;i<n;++i)std::printf("%zu: %s | %s\n",i+1,stations[i].name,stations[i].description);
     }
-    std::puts("Radio: shared city, IP translation, sparse top-up/dedup, mirror failover, cancellation, MP3 metadata and bounded streamed JSON: PASS");
+    std::puts("Radio: shared city, IP translation, sparse top-up/dedup, mirror failover, cancellation, MP3 metadata, UK BBC/city lookup with AAC/HLS, bounded streamed JSON: PASS");
 }

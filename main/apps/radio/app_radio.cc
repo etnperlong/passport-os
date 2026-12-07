@@ -364,10 +364,10 @@ void radio_app_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
 
 const passport_app_t g_radio_app = {
     .id = APP_ID_RADIO,
-    .name = "城市收音机",
+    .name = "Radio",
     .en_name = "RADIO",
-    .desc = "收听城市网络电台\n上下换台，确定播放",
-    .tag = "直连",
+    .desc = "Listen to city radio\nUp/down, OK to play",
+    .tag = "LIVE",
     .theme_color = 0xFFB74D,
     .init = radio_app_init,
     .start = radio_app_start,

@@ -318,7 +318,8 @@ bool enabled(cJSON *entry, const char *name, bool default_value) {
 }
 
 void append_station(const char *json, const char *description,
-                    RadioStation *stations, std::size_t capacity, std::size_t &count) {
+                    RadioStation *stations, std::size_t capacity, std::size_t &count,
+                    bool uk) {
     if (count >= capacity) return;
     cJSON *entry = cJSON_Parse(json);
     if (!entry || !cJSON_IsObject(entry)) { cJSON_Delete(entry); return; }
@@ -328,8 +329,13 @@ void append_station(const char *json, const char *description,
     const char *codec = json_string(entry, "codec");
     // MP3 URLs need not end in .mp3; use declared codec, excluding AAC and HLS.
     const bool mp3 = same_name(codec, "MP3") || (!codec[0] && contains(url, ".mp3"));
-    if (name[0] && url[0] && mp3 && enabled(entry, "lastcheckok", true) &&
-        !enabled(entry, "hls", false) && std::strlen(url) < sizeof(stations[0].url)) {
+    // The player decodes direct MP3/AAC and HLS playlists of MP3, AAC or TS
+    // segments (radio_source.cc), so UK results may offer those as well.
+    const bool playable = mp3 || (uk && (same_name(codec, "AAC") ||
+        (!codec[0] && (contains(url, ".aac") || contains(url, ".m3u8")))));
+    if (name[0] && url[0] && playable && enabled(entry, "lastcheckok", true) &&
+        (uk || !enabled(entry, "hls", false)) &&
+        std::strlen(url) < sizeof(stations[0].url)) {
         RadioStation candidate = {};
         normalize_stream_url(url, candidate.url, sizeof(candidate.url));
         if ((starts_with(candidate.url, "http://") || starts_with(candidate.url, "https://")) &&
@@ -383,6 +389,7 @@ void query_directory(const DirectoryServers &servers, const RadioLocation &locat
     char encoded[160] = {}, country[16] = {};
     url_encode(value, encoded, sizeof(encoded));
     url_encode(location.country_code, country, sizeof(country));
+    const bool uk = !std::strcmp(location.country_code, "GB");
     auto *object = static_cast<char *>(std::malloc(kObjectCapacity));
     if (!object) return;
     const std::size_t start = servers.preferred < servers.count ? servers.preferred : 0;
@@ -390,9 +397,11 @@ void query_directory(const DirectoryServers &servers, const RadioLocation &locat
         const std::size_t i = (start + step) % servers.count;
         char url[384];
         std::snprintf(url, sizeof(url),
-            "http://%s/json/stations/search?countrycode=%s&%s=%s&codec=MP3"
-            "&hidebroken=true&bitrateMax=96&order=clickcount&reverse=true&limit=12",
-            servers.hosts[i], country, field, encoded);
+            "http://%s/json/stations/search?countrycode=%s&%s=%s%s"
+            "&order=clickcount&reverse=true&limit=12",
+            servers.hosts[i], country, field, encoded,
+            uk ? "&hidebroken=true&bitrateMax=128"
+               : "&codec=MP3&hidebroken=true&bitrateMax=96");
         esp_http_client_config_t config = {};
         config.url = url;
         config.timeout_ms = kHttpTimeoutMs;
@@ -415,7 +424,7 @@ void query_directory(const DirectoryServers &servers, const RadioLocation &locat
                         break;
                     }
                     parser.Feed(chunk, n, [&](const char *json) {
-                        append_station(json, description, stations, capacity, count);
+                        append_station(json, description, stations, capacity, count, uk);
                     });
                     if (count >= capacity) { success = true; break; }
                 }
@@ -436,23 +445,30 @@ std::size_t discover_for_location(RadioStation *stations, std::size_t capacity,
                                  RadioLocation *location, RadioCatalogCancelled stop,
                                  const char *voice_station = nullptr) {
     if (cancelled(stop)) return 0;
-    const CityTranslation *city = find_city(location->search_city[0] ? location->search_city : location->city,
-                                            location->region);
-    if (city) {
-        copy_text(location->search_city, sizeof(location->search_city), city->chinese);
-        if (!location->region[0]) copy_text(location->region, sizeof(location->region), city->province);
-        if (same_name(location->city, city->english)) copy_text(location->city, sizeof(location->city), city->chinese);
-    } else if (!location->region[0] && find_province(location->city)) {
-        // A spoken province ("广东") is a region, not a city name.
-        copy_text(location->region, sizeof(location->region), location->city);
-    }
-    const Province *province = find_province(location->region);
-    if (province) copy_text(location->region, sizeof(location->region), province->chinese);
-    if (province) {
-        const char *country = !std::strcmp(province->chinese, "香港") ? "HK" :
-                              !std::strcmp(province->chinese, "澳门") ? "MO" :
-                              !std::strcmp(province->chinese, "台湾") ? "TW" : "CN";
-        copy_text(location->country_code, sizeof(location->country_code), country);
+    // A UK profile is already a directory country code: skip the Chinese city
+    // and province tables so "London" is searched as written, and never accept
+    // the CN fallback below for it.
+    const bool uk = !std::strcmp(location->country_code, "GB");
+    const Province *province = nullptr;
+    if (!uk) {
+        const CityTranslation *city = find_city(location->search_city[0] ? location->search_city : location->city,
+                                                location->region);
+        if (city) {
+            copy_text(location->search_city, sizeof(location->search_city), city->chinese);
+            if (!location->region[0]) copy_text(location->region, sizeof(location->region), city->province);
+            if (same_name(location->city, city->english)) copy_text(location->city, sizeof(location->city), city->chinese);
+        } else if (!location->region[0] && find_province(location->city)) {
+            // A spoken province ("广东") is a region, not a city name.
+            copy_text(location->region, sizeof(location->region), location->city);
+        }
+        province = find_province(location->region);
+        if (province) copy_text(location->region, sizeof(location->region), province->chinese);
+        if (province) {
+            const char *country = !std::strcmp(province->chinese, "香港") ? "HK" :
+                                  !std::strcmp(province->chinese, "澳门") ? "MO" :
+                                  !std::strcmp(province->chinese, "台湾") ? "TW" : "CN";
+            copy_text(location->country_code, sizeof(location->country_code), country);
+        }
     }
     const DirectoryServers servers = directory_servers(stop);
     std::size_t count = 0;
@@ -463,23 +479,37 @@ std::size_t discover_for_location(RadioStation *stations, std::size_t capacity,
         return false;
     };
     const char *query = location->search_city[0] ? location->search_city : location->city;
-    query_directory(servers, *location, "name", query, "当地电台 · 网络直播", stations, capacity, count, stop);
-    if (!voice_ready() && province && count < capacity && !same_name(query, province->chinese)) {
-        // Most Chinese stations put the province in their name, not state metadata.
-        query_directory(servers, *location, "name", province->chinese, "省内电台 · 网络直播",
-                        stations, capacity, count, stop);
-    }
-    if (!voice_ready() && province && count < capacity) {
-        query_directory(servers, *location, "state", province->english, "省内电台 · 网络直播",
-                        stations, capacity, count, stop);
-    } else if (!voice_ready() && location->region[0] && count < capacity) {
-        query_directory(servers, *location, "state", location->region, "地区电台 · 网络直播",
-                        stations, capacity, count, stop);
+    if (uk) {
+        // BBC national and local stations top the list; the city follows.
+        query_directory(servers, *location, "name", "BBC", "BBC · live", stations,
+                        std::min<std::size_t>(capacity, 5), count, stop);
+        if (!voice_ready() && count < capacity) {
+            query_directory(servers, *location, "name", query, "Local · live", stations,
+                            capacity, count, stop);
+        }
+    } else {
+        query_directory(servers, *location, "name", query, "当地电台 · 网络直播", stations, capacity, count, stop);
+        if (!voice_ready() && province && count < capacity && !same_name(query, province->chinese)) {
+            // Most Chinese stations put the province in their name, not state metadata.
+            query_directory(servers, *location, "name", province->chinese, "省内电台 · 网络直播",
+                            stations, capacity, count, stop);
+        }
+        if (!voice_ready() && province && count < capacity) {
+            query_directory(servers, *location, "state", province->english, "省内电台 · 网络直播",
+                            stations, capacity, count, stop);
+        } else if (!voice_ready() && location->region[0] && count < capacity) {
+            query_directory(servers, *location, "state", location->region, "地区电台 · 网络直播",
+                            stations, capacity, count, stop);
+        }
     }
     if (cancelled(stop)) return 0;
-    for (const auto &preset : kRadioPresets) {
-        if (count >= capacity) break;
-        if (!duplicate_url(stations, count, preset.url)) stations[count++] = preset;
+    // Chinese presets stay out of a UK catalog unless it found nothing at all,
+    // so a UK list never starts with them but the radio is still usable offline.
+    if (!uk || count == 0) {
+        for (const auto &preset : kRadioPresets) {
+            if (count >= capacity) break;
+            if (!duplicate_url(stations, count, preset.url)) stations[count++] = preset;
+        }
     }
     ESP_LOGI(kTag, "Catalog %s / %s: %u stations", location->city, location->region, (unsigned)count);
     return count;

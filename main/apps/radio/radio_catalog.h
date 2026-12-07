@@ -32,6 +32,8 @@ std::size_t radio_catalog_discover_city(const char *city, RadioStation *stations
 
 // Preferred profile location skips IP geolocation; empty city uses IP instead.
 // Sparse local results are topped up with province results and curated presets.
+// A UK ("GB") profile searches BBC then the city by name, and may accept AAC
+// and HLS stations, since the player decodes those (radio_source.cc).
 // Voice requests may pass station keywords (including "" for any local station):
 // stop directory lookups once that station is found, then add presets locally.
 std::size_t radio_catalog_discover_location(const RadioLocation &preferred,
