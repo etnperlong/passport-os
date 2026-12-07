@@ -23,13 +23,11 @@
 //   左卡(104×202):人像区(96×140,头像经亮度阈值转 A8 单色) + 姓名 + 签名;
 //   右列(120 宽):点阵时钟卡(5×7 字模,每格画 4×4 光点) / 日期+城市+Wi-Fi 卡 /
 //                天气卡(单色图标 + 温度 + 短语 + 分隔线 + 风向·风级);
-//   底部:240×108 A8 艺术底图全宽出血(tools/gen_band_art.py 生成,内置两张,
-//        长按上键切换),电池悬浮在底图右上,按键提示压在底图下缘黑条上。
+//   底部:全宽名牌(姓名 + 签名,2026-12 取代原 A8 艺术底图),按键提示在底部黑条上。
 //   美术显示走 LVGL A8 快速路径(alpha 蒙版 + image_recolor 纯色),已核对
 //   lv_draw_sw_img.c:233 与 lv_draw_sw_blend_to_rgb565.c。
 #include "apps/home/app_home.h"
 
-#include "apps/home/band_art.h"
 #include "apps/home/home_clock.h"
 #include "apps/home/home_profile.h"
 #include "apps/home/home_upload.h"
@@ -74,7 +72,6 @@ constexpr char kTag[] = "app_home";
 #define kPhosDim (ui_theme_color_on_dark(UI_COLOR_TEXT_DIM))
 #define kPhosBorder (ui_theme_color_on_dark(UI_COLOR_BORDER))
 #define kClock (ui_theme_get() == UI_THEME_NEON || ui_theme_is_studio() ? UI_ACCENT : ui_theme_get() == UI_THEME_PLAYFUL ? ui_theme_color_on_dark(UI_COLOR_SECONDARY) : kPhos)
-#define kBand (ui_theme_get() == UI_THEME_NEON || ui_theme_is_studio() ? UI_SECONDARY : ui_theme_get() == UI_THEME_PLAYFUL ? ui_theme_color_on_dark(UI_COLOR_SUCCESS) : UI_AMBER)
 #define kTemperature (ui_theme_is_multicolor() ? ui_theme_color_on_dark(UI_COLOR_TERTIARY) : kPhos)
 #define kWeatherAccent (ui_theme_color_on_dark(ui_theme_get() == UI_THEME_NEON || ui_theme_is_studio() ? UI_COLOR_SUCCESS : UI_COLOR_ACCENT))
 
@@ -91,6 +88,8 @@ constexpr int kMargin = 12;
 constexpr int kContentW = 240 - kMargin * 2;  // 216
 constexpr int kInfoLeft = 118; // Visible left edge of time, date and location pin.
 constexpr int kClockSlotOffset[5] = {0, 27, 55, 62, 89};
+constexpr int kPlateY = 242;  // Name plate: y 242..290, above the footer rule at 292.
+constexpr int kPlateH = 48;
 
 constexpr int64_t kWeatherFirstDelayMs = 15000;
 // 亮屏时天气每 15 分钟自动刷新(Open-Meteo 当前值本身按 15 分钟更新);
@@ -212,7 +211,6 @@ lv_obj_t *s_portrait_ph = nullptr;     // 无头像占位文字
 lv_obj_t *s_lbl_date = nullptr;
 lv_obj_t *s_wifi_bars[3] = {nullptr, nullptr, nullptr};
 ui_pixel_battery_t s_batt = {nullptr, nullptr};
-lv_obj_t *s_band_img = nullptr;        // 底部艺术底图
 bool s_share_visible = false;
 uint8_t s_share_index = 0;
 
@@ -233,10 +231,6 @@ lv_obj_t *s_lbl_wind = nullptr;      // 风向 (网格第 1 行右)
 lv_obj_t *s_lbl_feels = nullptr;     // 体感 (网格第 2 行左)
 lv_obj_t *s_lbl_stat = nullptr;      // 状态 (网格第 2 行右)
 lv_obj_t *s_lbl_footer = nullptr;
-
-// 底部艺术底图:0=城市夜景 1=山湖月色(均内置 flash);将来可扩展用户上传槽。
-uint8_t s_band_index = 0;
-lv_image_dsc_t s_band_dsc[2];
 
 // Weather artwork is drawn in the existing zone; no retained blocks or bitmap.
 uint16_t s_wicon_code = 0;
@@ -688,7 +682,7 @@ void update_footer_label() {
     }
 
     if (s_detail_mode == 1) {
-        footer_set("Hold Up: art/Down: settings", &buddy_font_16, kPhosDim);
+        footer_set("Hold Up refresh/Down setup", &buddy_font_16, kPhosDim);
         return;
     }
     if (s_detail_mode == 2) {
@@ -729,6 +723,13 @@ void update_footer_label() {
 }
 
 void apply_profile(const home_profile_t *prof) {
+    // ui_font_20 only carries a small CJK subset; mixed 20/16px glyphs in one
+    // name look broken, so non-ASCII names stay in the 16px body font.
+    bool ascii = true;
+    for (const char *c = prof->name; *c; ++c) ascii &= static_cast<unsigned char>(*c) < 0x80;
+    const lv_font_t *font = ascii ? &ui_font_20 : &buddy_font_16;
+    if (lv_obj_get_style_text_font(s_lbl_name, LV_PART_MAIN) != font)
+        lv_obj_set_style_text_font(s_lbl_name, font, 0);
     lv_label_set_text(s_lbl_name, prof->name[0] ? prof->name : "No name");
     lv_label_set_text(s_lbl_sig, prof->signature[0] ? prof->signature : "No bio");
     refresh_weather_ui();
@@ -782,6 +783,9 @@ void draw_passport_details(lv_event_t *event) {
     }
     for (int i = 0; i < 18; ++i) ink.box(14 + i * 5, 226, i % 3 ? 1 : 2, i % 4 ? 5 : 8, kPhosBorder);
     ink.box(120, 162, 110, 1, kPhosBorder);
+    // Full-width name plate below both columns.
+    if (studio) ink.rbox(kMargin, kPlateY, kContentW, kPlateH, surface, 8, kPhosBorder, 1);
+    else ink.box(kMargin, kPlateY, kContentW, kPlateH, surface);
 }
 
 void create_ui() {
@@ -823,16 +827,18 @@ void create_ui() {
     lv_obj_align(s_portrait_ph, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(s_portrait_ph, "No photo");
 
+    // Name plate: the name uses the 20px title font when it is plain ASCII
+    // (apply_profile picks the font), the signature one 16px line below.
     s_lbl_name = make_label(s_screen, &buddy_font_16, kPhos, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_letter_space(s_lbl_name, UI_LS_BODY, 0);
-    lv_obj_set_size(s_lbl_name, 90, 20);
+    lv_obj_set_size(s_lbl_name, kContentW - 12, 24);
     lv_label_set_long_mode(s_lbl_name, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_lbl_name, 14, 182);
+    lv_obj_set_pos(s_lbl_name, kMargin + 6, kPlateY + 2);
 
     s_lbl_sig = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_size(s_lbl_sig, 90, 20);
+    lv_obj_set_size(s_lbl_sig, kContentW - 12, 20);
     lv_label_set_long_mode(s_lbl_sig, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_pos(s_lbl_sig, 14, 204);
+    lv_obj_set_pos(s_lbl_sig, kMargin + 6, kPlateY + 26);
     lv_label_set_text(s_lbl_name, "No name");
     lv_label_set_text(s_lbl_sig, "No bio");
 
@@ -897,11 +903,6 @@ void create_ui() {
     lv_label_set_text(s_lbl_stat, "PM2.5 --");
     ui_pixel_label_set_text(s_lbl_wind, "Wind --");
 
-    // ---- 底部艺术底图 (y240..320):A8 alpha 图 + 磷光绿 recolor,全宽出血 ----
-    s_band_img = lv_image_create(s_screen);
-    lv_image_set_src(s_band_img, &s_band_dsc[s_band_index]);
-    lv_obj_set_pos(s_band_img, 0, 240);
-    lv_obj_set_style_image_recolor(s_band_img, lv_color_hex(kBand), 0);
 
     // ---- 按键提示:底黑条 + 1px 细分隔线 + 提拉 6px 安全边距 ----
     px_block(s_screen, 0, 292, 240, 1, kPhosBorder);
@@ -1093,11 +1094,16 @@ void toggle_share_view() {
     }
 }
 
-// 长按上键:循环切换底部艺术底图(城市夜景 → 山湖月色;将来加入用户上传槽)。
-void band_art_next(void) {
-    s_band_index = (s_band_index + 1) % 2;
-    if (s_band_img) {
-        lv_image_set_src(s_band_img, &s_band_dsc[s_band_index]);
+// Manual weather refresh (OK on the weather detail line, or hold Up):
+// at most once per 30 s. Caller holds the LVGL lock.
+void request_weather_refresh() {
+    const int64_t now = esp_timer_get_time() / 1000;
+    if (now - s_manual_weather_ms >= 30000 && WifiManager::GetInstance().IsConnected()) {
+        s_manual_weather_ms = now;
+        s_force_weather.store(true);
+        footer_set("Updating weather", &buddy_font_16, kPhos);
+    } else {
+        footer_set("Try again later", &buddy_font_16, kPhos);
     }
 }
 
@@ -1255,19 +1261,6 @@ void home_init() {
     s_portrait_dsc.data_size = HOME_PORTRAIT_I4_BYTES;
     s_portrait_dsc.data = s_portrait_pixels;
 
-    // 内置底图(A8,数据在 flash,零 RAM 占用)
-    const uint8_t *band_data[2] = {kBandArtCity, kBandArtMountain};
-    for (int i = 0; i < 2; ++i) {
-        s_band_dsc[i].header.magic = LV_IMAGE_HEADER_MAGIC;
-        s_band_dsc[i].header.cf = LV_COLOR_FORMAT_A8;
-        s_band_dsc[i].header.flags = 0;
-        s_band_dsc[i].header.w = BAND_ART_W;
-        s_band_dsc[i].header.h = BAND_ART_H;
-        s_band_dsc[i].header.stride = BAND_ART_W;
-        s_band_dsc[i].data_size = BAND_ART_W * BAND_ART_H;
-        s_band_dsc[i].data = band_data[i];
-    }
-
     ESP_LOGI(kTag, "Home app subsystems ready");
 }
 
@@ -1347,7 +1340,6 @@ void home_stop() {
     s_lbl_date = nullptr;
     for (lv_obj_t *&bar : s_wifi_bars) bar = nullptr;
     s_batt = {nullptr, nullptr};
-    s_band_img = nullptr;
     for (lv_obj_t *&slot : s_clk_slots) slot = nullptr;
     for (lv_obj_t *&dot : s_clk_colon) dot = nullptr;
     std::memset(s_clk_slot_char, 0, sizeof(s_clk_slot_char));
@@ -1397,11 +1389,11 @@ void home_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
         return;
     }
 
-    // 长按 UP = 切换底部艺术底图。
+    // 长按 UP = 手动刷新天气。
     if (btn == BSP_BTN_UP && event == BTN_EVT_LONG) {
         if (s_share_visible) return;
         bsp_lvgl_lock(-1);
-        band_art_next();
+        request_weather_refresh();
         bsp_lvgl_unlock();
         return;
     }
@@ -1428,15 +1420,8 @@ void home_on_key(uint8_t btn, app_btn_event_t event, uint16_t mv) {
             return;
         }
         if (s_detail_mode == 2) {
-            const int64_t now = esp_timer_get_time() / 1000;
             bsp_lvgl_lock(-1);
-            if (now - s_manual_weather_ms >= 30000 && WifiManager::GetInstance().IsConnected()) {
-                s_manual_weather_ms = now;
-                s_force_weather.store(true);
-                footer_set("Updating weather", &buddy_font_16, kPhos);
-            } else {
-                footer_set("Try again later", &buddy_font_16, kPhos);
-            }
+            request_weather_refresh();
             bsp_lvgl_unlock();
             return;
         }
