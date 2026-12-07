@@ -31,5 +31,7 @@ bool valid_record(const Record &record);
 // Strict local YYYY-MM-DD HH:MM[:SS], converted with an explicit UTC offset.
 bool parse_local(const char *text, int offset_seconds, int64_t *utc);
 void format_local(int64_t utc, int offset_seconds, char *out, size_t cap);
+// UK screen form: "Sun 7 Dec 14:30", or "7 Dec 14:30" when weekday is false.
+void format_when(int64_t utc, int offset_seconds, char *out, size_t cap, bool weekday);
 const char *status_text(Status status);
 }

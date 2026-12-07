@@ -18,6 +18,10 @@ int main(){
     assert(parse_local("2028-02-29 23:59:59",28800,&due));
     format_local(due,28800,formatted,sizeof(formatted));
     assert(!strcmp(formatted,"2028-02-29 23:59:59"));
+    format_when(due,28800,formatted,sizeof(formatted),true);
+    assert(!strcmp(formatted,"Tue 29 Feb 23:59"));
+    format_when(due,28800,formatted,sizeof(formatted),false);
+    assert(!strcmp(formatted,"29 Feb 23:59"));
     for(auto bad:{"2026-02-29 12:00","2026-04-31 12:00","2026-01-01 24:00","2026-01-01 12:60","2026-01-01 12:00x"})assert(!parse_local(bad,28800,&due));
     assert(valid_title("喝水"));assert(!valid_title("   "));
     assert(!valid_title("x\n"));assert(!valid_title("\xed\xa0\x80"));
