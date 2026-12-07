@@ -330,11 +330,16 @@ void append_station(const char *json, const char *description,
     // MP3 URLs need not end in .mp3; use declared codec, excluding AAC and HLS.
     const bool mp3 = same_name(codec, "MP3") || (!codec[0] && contains(url, ".mp3"));
     // The player decodes direct MP3/AAC and HLS playlists of MP3, AAC or TS
-    // segments (radio_source.cc), so UK results may offer those as well.
-    const bool playable = mp3 || (uk && (same_name(codec, "AAC") ||
-        (!codec[0] && (contains(url, ".aac") || contains(url, ".m3u8")))));
+    // segments (radio_source.cc), so UK results may offer those as well. The
+    // directory labels BBC HLS as codec "UNKNOWN" and some AAC as "AAC+".
+    const bool hls = enabled(entry, "hls", false) || contains(url, ".m3u8");
+    const bool unlabeled = !codec[0] || same_name(codec, "UNKNOWN");
+    const bool playable = mp3 || (uk && (same_name(codec, "AAC") || same_name(codec, "AAC+") ||
+        (unlabeled && (hls || contains(url, ".aac")))));
+    // HTTPS HLS CDNs (BBC on Akamai) send 16 KiB TLS records, above the
+    // 8 KiB MBEDTLS_SSL_IN_CONTENT_LEN; HTTPS Icecast streams stay acceptable.
     if (name[0] && url[0] && playable && enabled(entry, "lastcheckok", true) &&
-        (uk || !enabled(entry, "hls", false)) &&
+        (uk ? !(hls && starts_with(url, "https://")) : !enabled(entry, "hls", false)) &&
         std::strlen(url) < sizeof(stations[0].url)) {
         RadioStation candidate = {};
         normalize_stream_url(url, candidate.url, sizeof(candidate.url));

@@ -111,14 +111,16 @@ int main(int argc,char **argv) {
     assert(n==8&&queries.size()==3&&std::strstr(stations[2].description,"推荐"));unique(stations,n);
 
     // UK profile: BBC query first, then the city as written; no province/state
-    // query, no CN defaulting, and AAC/HLS results may be offered.
+    // query, no CN defaulting, and AAC/HLS results may be offered. Codec labels
+    // and the HTTPS HLS entry mirror real radio-browser BBC data.
     RadioLocation uk_want={},uk_location={};
     std::strcpy(uk_want.country_code,"GB");std::strcpy(uk_want.city,"London");
     reset();
     bbc_fixture="["+station("BBC Radio 2","http://bbc/r2.mp3")+","+
-        "{\"name\":\"BBC Radio 1\",\"url\":\"http://bbc/r1.m3u8\",\"codec\":\"AAC\",\"hls\":true},"+
+        "{\"name\":\"BBC Radio 1\",\"url\":\"http://bbc/r1.m3u8\",\"codec\":\"AAC+\",\"hls\":true},"+
+        "{\"name\":\"BBC News HD\",\"url\":\"https://bbc/news.m3u8\",\"codec\":\"UNKNOWN\",\"hls\":true},"+
         "{\"name\":\"BBC Radio 3\",\"url\":\"http://bbc/r3.ogg\",\"codec\":\"OGG\"},"+
-        "{\"name\":\"BBC Radio 4\",\"url\":\"http://bbc/r4.m3u8\",\"codec\":\"\",\"hls\":true},"+
+        "{\"name\":\"BBC Radio 4\",\"url\":\"http://bbc/r4.isml/r4-audio=128000.m3u8\",\"codec\":\"UNKNOWN\",\"hls\":true},"+
         station("BBC Radio 5","http://bbc/r5.mp3")+","+station("BBC Radio 6","http://bbc/r6.mp3")+"]";
     city_fixture="["+station("Capital London","http://london/capital.mp3")+","+
         station("LBC London","http://london/lbc.mp3")+"]";
@@ -132,6 +134,8 @@ int main(int argc,char **argv) {
     }
     assert(std::strstr(stations[0].name,"BBC")&&std::strstr(stations[0].description,"BBC"));
     assert(std::strstr(stations[5].description,"Local"));unique(stations,n);
+    for(std::size_t i=0;i<n;++i)assert(!std::strstr(stations[i].name,"News HD"));
+    assert(!std::strcmp(stations[1].name,"BBC Radio 1")&&!std::strcmp(stations[2].name,"BBC Radio 4"));
     assert(!std::strcmp(uk_location.country_code,"GB")&&!std::strcmp(uk_location.city,"London"));
 
     // An empty UK directory falls back to the curated presets, still on GB.
