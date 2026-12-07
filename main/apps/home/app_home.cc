@@ -90,6 +90,7 @@ constexpr int kInfoLeft = 118; // Visible left edge of time, date and location p
 constexpr int kClockSlotOffset[5] = {0, 27, 55, 62, 89};
 constexpr int kPlateY = 242;  // Name plate: y 242..290, above the footer rule at 292.
 constexpr int kPlateH = 48;
+constexpr int kPlateW = 234 - kMargin;  // Right edge matches the info cards.
 
 constexpr int64_t kWeatherFirstDelayMs = 15000;
 // 亮屏时天气每 15 分钟自动刷新(Open-Meteo 当前值本身按 15 分钟更新);
@@ -784,8 +785,8 @@ void draw_passport_details(lv_event_t *event) {
     for (int i = 0; i < 18; ++i) ink.box(14 + i * 5, 226, i % 3 ? 1 : 2, i % 4 ? 5 : 8, kPhosBorder);
     ink.box(120, 162, 110, 1, kPhosBorder);
     // Full-width name plate below both columns.
-    if (studio) ink.rbox(kMargin, kPlateY, kContentW, kPlateH, surface, 8, kPhosBorder, 1);
-    else ink.box(kMargin, kPlateY, kContentW, kPlateH, surface);
+    if (studio) ink.rbox(kMargin, kPlateY, kPlateW, kPlateH, surface, 8, kPhosBorder, 1);
+    else ink.box(kMargin, kPlateY, kPlateW, kPlateH, surface);
 }
 
 void create_ui() {
@@ -831,12 +832,12 @@ void create_ui() {
     // (apply_profile picks the font), the signature one 16px line below.
     s_lbl_name = make_label(s_screen, &buddy_font_16, kPhos, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_letter_space(s_lbl_name, UI_LS_BODY, 0);
-    lv_obj_set_size(s_lbl_name, kContentW - 12, 24);
+    lv_obj_set_size(s_lbl_name, kPlateW - 12, 24);
     lv_label_set_long_mode(s_lbl_name, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(s_lbl_name, kMargin + 6, kPlateY + 2);
 
     s_lbl_sig = make_label(s_screen, &buddy_font_16, kPhosDim, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_size(s_lbl_sig, kContentW - 12, 20);
+    lv_obj_set_size(s_lbl_sig, kPlateW - 12, 20);
     lv_label_set_long_mode(s_lbl_sig, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_pos(s_lbl_sig, kMargin + 6, kPlateY + 26);
     lv_label_set_text(s_lbl_name, "No name");
