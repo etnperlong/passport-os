@@ -33,6 +33,8 @@ idf.py -B build merge-bin -o FoloToy-AI-Passport-full.bin
 python3 tools/verify_firmware.py build
 ```
 
+首页界面可在电脑上预览：`bash tools/home_preview.sh`（需先完成一次固件构建以获得 managed_components；用真实 `app_home.cc`、字库与主题经 LVGL 软件渲染 5 套主题，输出到 `output/home-preview/`；`--live` 联网取伦敦实时天气，默认用 `tools/home_preview_mocks/` 内样例）。
+
 `python3 tools/check_repo.py --firmware-fork` 做仓库检查；`bash tools/validate.sh --static` 还会运行 actionlint 和完整主机测试，首次缺工具时安装脚本需要联网。Git 关联与当前审阅分支以 `docs/CURRENT.md` 为准。
 
 ## 设备更新
