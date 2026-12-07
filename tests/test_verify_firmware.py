@@ -49,7 +49,13 @@ class FirmwareTests(unittest.TestCase):
             cache = path / 'CMakeCache.txt'
             cache.write_text('PASSPORT_PUBLIC_RELEASE:BOOL=ON\n', encoding='utf-8')
             header.write_text('#define MUSE_DEFAULT_PROXY_HOST ""\n#define MUSE_DEFAULT_PROXY_PORT 0\n', encoding='utf-8')
+            server = path / 'esp-idf/main/xiaozhi_server.h'
+            server.parent.mkdir(parents=True)
+            server.write_text('#define XIAOZHI_CUSTOM_OTA_URL ""\n', encoding='utf-8')
             v.verify_public_defaults(path)
+            server.write_text('#define XIAOZHI_CUSTOM_OTA_URL "http://192.0.2.5:8003/xiaozhi/ota/"\n', encoding='utf-8')
+            with self.assertRaises(ValueError): v.verify_public_defaults(path)
+            server.write_text('#define XIAOZHI_CUSTOM_OTA_URL ""\n', encoding='utf-8')
             for flag in ('OFF', ''):
                 cache.write_text('PASSPORT_PUBLIC_RELEASE:BOOL='+flag+'\n', encoding='utf-8')
                 with self.assertRaises(ValueError): v.verify_public_defaults(path)

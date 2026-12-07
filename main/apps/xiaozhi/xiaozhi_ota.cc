@@ -1,5 +1,6 @@
 #include "apps/xiaozhi/xiaozhi_ota.h"
 #include "apps/xiaozhi/xiaozhi_store.h"
+#include "xiaozhi_server.h"
 
 #include <esp_log.h>
 #include <esp_http_client.h>
@@ -21,7 +22,8 @@ namespace {
 
 constexpr int kHttpTimeoutMs = 10000;
 constexpr size_t kRespCap = 1024;   // 官方 OTA 响应实测约 500 字节
-constexpr const char *kDefaultOtaUrl = "https://api.tenclass.net/xiaozhi/ota/";
+constexpr const char *kOfficialOtaUrl = "https://api.tenclass.net/xiaozhi/ota/";
+constexpr const char *kDefaultOtaUrl = XIAOZHI_CUSTOM_OTA_URL[0] ? XIAOZHI_CUSTOM_OTA_URL : kOfficialOtaUrl;
 
 int s_last_http_status = 0;
 
@@ -128,13 +130,17 @@ std::string BuildBoardJson(const std::string &client_id) {
 
 int ota_last_http_status() { return s_last_http_status; }
 
+bool ota_custom_server() { return XIAOZHI_CUSTOM_OTA_URL[0] != '\0'; }
+
+std::string ota_server_url() { return store_get_string(kNsXiaozhi, "ota_url", kDefaultOtaUrl); }
+
 OtaOutcome ota_fetch_config() {
     OtaOutcome out;
     s_last_http_status = 0;
 
     const std::string client_id = EnsureClientId();
     const std::string mac = MacString();
-    const std::string ota_url = store_get_string(kNsXiaozhi, "ota_url", kDefaultOtaUrl);
+    const std::string ota_url = ota_server_url();
     const std::string body = BuildBoardJson(client_id);
     const std::string auth = "Device-Id: " + mac + "\r\nClient-Id: " + client_id + "\r\n";
 
@@ -231,6 +237,7 @@ OtaOutcome ota_fetch_config() {
             store_set_string(kNsXiaozhi, "ws_url", out.url);
             if (!out.token.empty()) store_set_string(kNsXiaozhi, "token", out.token);
             if (out.version > 0) store_set_int(kNsXiaozhi, "version", out.version);
+            store_set_string(kNsXiaozhi, "ws_src", ota_url);
 
             out.result = OtaResult::Ok;
             ESP_LOGI(TAG, "Got websocket config: url=%s version=%d token=%s",

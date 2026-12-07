@@ -46,4 +46,12 @@ OtaOutcome ota_fetch_config();
 // 服务端返回的 HTTP 状态码（诊断用，0 表示没拿到响应）
 int ota_last_http_status();
 
+// True when built with PASSPORT_XIAOZHI_OTA_URL (a self-hosted server). Such a
+// build never falls back to the official server or its cached websocket.
+bool ota_custom_server();
+
+// The OTA URL in use; ota_fetch_config() records it as "ws_src" beside the
+// websocket config it caches, so a cache can be matched to its server.
+std::string ota_server_url();
+
 } // namespace xiaozhi

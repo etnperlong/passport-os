@@ -130,6 +130,21 @@ idf_component_register(
         spiffs
         lwip
 )
+# Xiaozhi server: a local device build may point at a self-hosted server
+# (PASSPORT_XIAOZHI_OTA_URL) without committing its address. Distributed builds
+# always use the official server. Explicit -DXIAOZHI_OTA_URL wins locally.
+if(PASSPORT_PUBLIC_RELEASE)
+    set(XIAOZHI_OTA_URL "")
+endif()
+if(NOT DEFINED XIAOZHI_OTA_URL)
+    set(XIAOZHI_OTA_URL "$ENV{PASSPORT_XIAOZHI_OTA_URL}")
+endif()
+if(NOT XIAOZHI_OTA_URL STREQUAL "" AND NOT XIAOZHI_OTA_URL MATCHES "^https?://[A-Za-z0-9._~:/?#@!$&'()*+,;=%-]+$")
+    message(FATAL_ERROR "PASSPORT_XIAOZHI_OTA_URL must be an http:// or https:// URL without spaces or quotes")
+endif()
+configure_file("apps/xiaozhi/xiaozhi_server.h.in" "xiaozhi_server.h" @ONLY)
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
 target_link_options(${COMPONENT_LIB} INTERFACE
     "-Wl,--undefined=__wrap_opus_encoder_create,--undefined=__wrap_opus_encoder_destroy"
     "-Wl,--wrap=opus_encoder_create,--wrap=opus_encoder_destroy")

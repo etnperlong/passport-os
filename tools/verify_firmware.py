@@ -178,6 +178,9 @@ def verify_public_defaults(build_dir: Path) -> None:
     lines = [line.strip() for line in defaults.splitlines()]
     if '#define MUSE_DEFAULT_PROXY_HOST ""' not in lines or '#define MUSE_DEFAULT_PROXY_PORT 0' not in lines:
         raise ValueError("public build must have empty proxy defaults")
+    server = (build_dir / "esp-idf/main/xiaozhi_server.h").read_text(encoding="utf-8")
+    if '#define XIAOZHI_CUSTOM_OTA_URL ""' not in [line.strip() for line in server.splitlines()]:
+        raise ValueError("public build must use the official Xiaozhi server")
 
 
 def main() -> int:

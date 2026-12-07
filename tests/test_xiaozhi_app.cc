@@ -48,7 +48,10 @@ void AudioService::AbortPlayback() {is_playing_=false;}
 bool AudioService::PopEncodedFrame(uint8_t *,size_t,size_t *) {return false;}
 bool AudioService::HasPendingPlayback() const {return false;}
 void AudioService::SetPlaybackSampleRate(int) {}
-OtaOutcome ota_fetch_config() {OtaOutcome r;r.result=OtaResult::Ok;r.url="wss://mock";return r;}
+static bool mock_custom=false;static OtaResult mock_ota=OtaResult::Ok;
+OtaOutcome ota_fetch_config() {OtaOutcome r;r.result=mock_ota;if(mock_ota==OtaResult::Ok)r.url="wss://mock";return r;}
+bool ota_custom_server() {return mock_custom;}
+std::string ota_server_url() {return "http://mock/xiaozhi/ota/";}
 void ui_init() {} void ui_show() {} void ui_hide() {}
 void ui_set_state(State state) {if(state==State::Idle)idle_ui_saw_playback=AudioService::GetInstance().IsPlaying();}
 void ui_set_emotion(const char *) {} void ui_set_status_text(const std::string &s) {status=s;}
@@ -234,5 +237,16 @@ int main() {
     assert(s_proto_q==&s_proto_queue_storage && s_cmd_q==&s_cmd_queue_storage);
     assert(s_stopped_sem==&s_stopped_storage);
     xQueueReset(s_proto_q);xQueueReset(s_cmd_q);
-    std::puts("Xiaozhi controller: long playback, readiness, allocation failure, OTA lifecycle PASS");
+    // A self-hosted build with its server down fails visibly: no official
+    // cache or default websocket is tried; a later successful OTA connects.
+    {xiaozhi::mock_custom=true;xiaozhi::mock_ota=xiaozhi::OtaResult::NetworkError;
+     s_app_active=true;s_stop_requested=false;proto().Stop();s_connect_failures=0;
+     s_cfg_valid=false;s_cfg_carried=false;s_cfg_url.clear();s_cfg_token.clear();
+     mock_on_wait=[] {if(mock_pending_task) mock_run_task();};
+     const int starts=connection_starts;do_connect();
+     assert(connection_starts==starts&&status=="无法连接服务器");
+     xiaozhi::mock_ota=xiaozhi::OtaResult::Ok;do_connect();
+     assert(connection_starts==starts+1&&s_cfg_url=="wss://mock");
+     mock_on_wait={};xiaozhi::mock_custom=false;proto().Stop();s_app_active=false;}
+    std::puts("Xiaozhi controller: long playback, readiness, allocation failure, OTA lifecycle, self-hosted server PASS");
 }

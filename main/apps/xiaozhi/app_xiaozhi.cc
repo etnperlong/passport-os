@@ -380,7 +380,9 @@ void do_connect() {
                 // 普通用户的真实绑定路径——MAC 直绑是开发者后门,用户没有。
                 xiaozhi::ui_set_status_text("待激活 " + s_activation_code);
                 xiaozhi::ui_set_ai_text(
-                    "设备尚未绑定。手机打开 xiaozhi.me，登录后「添加设备」，"
+                    (xiaozhi::ota_custom_server()
+                         ? std::string("设备尚未绑定。请在你的小智服务器控制台「添加设备」，")
+                         : std::string("设备尚未绑定。手机打开 xiaozhi.me，登录后「添加设备」，")) +
                     "输入验证码 " + s_activation_code +
                     "。绑定后约 30 秒内自动连接。");
                 xiaozhi::ui_set_hint("绑定后将自动连接");
@@ -388,7 +390,9 @@ void do_connect() {
                 ESP_LOGW(TAG, "Activation required (no code returned)");
                 xiaozhi::ui_set_status_text("等待绑定设备");
                 xiaozhi::ui_set_ai_text(ota.activation_message.empty()
-                                            ? "设备尚未激活，请打开 xiaozhi.me 添加本设备。"
+                                            ? (xiaozhi::ota_custom_server()
+                                                   ? "设备尚未激活，请在小智服务器控制台添加本设备。"
+                                                   : "设备尚未激活，请打开 xiaozhi.me 添加本设备。")
                                             : ota.activation_message);
             }
             s_next_connect_attempt_ms = now_ms() + kActivationRepollMs;
@@ -412,21 +416,31 @@ void do_connect() {
     }
 
     // 2. 决定最终连接参数：OTA/缓存 > 本应用 NVS > 官方同名 NVS > 内置默认
+    //    自建服务器构建只用该服务器签发的缓存，且不回落到官方服务器。
+    const bool custom = xiaozhi::ota_custom_server();
+    const bool cache_ok = !custom ||
+        store_get_string(kNsXiaozhi, "ws_src", "") == xiaozhi::ota_server_url();
     std::string url = s_cfg_url;
     std::string token = s_cfg_token;
     int version = s_cfg_version;
 
-    if (url.empty()) url = store_get_string(kNsXiaozhi, "ws_url", "");
-    if (url.empty()) url = store_get_string(kNsWebsocket, "url", "");
-    if (url.empty()) url = "wss://api.tenclass.net/xiaozhi/v1/";
+    if (url.empty() && cache_ok) url = store_get_string(kNsXiaozhi, "ws_url", "");
+    if (url.empty() && !custom) url = store_get_string(kNsWebsocket, "url", "");
+    if (url.empty() && !custom) url = "wss://api.tenclass.net/xiaozhi/v1/";
+    if (url.empty()) {
+        s_retry_reason = "无法连接服务器";
+        xiaozhi::ui_set_status_text(s_retry_reason);
+        schedule_reconnect(kReconnectDelayMs);
+        return;
+    }
 
-    if (token.empty()) token = store_get_string(kNsXiaozhi, "token", "");
-    if (token.empty()) token = store_get_string(kNsWebsocket, "token", "");
+    if (token.empty() && cache_ok) token = store_get_string(kNsXiaozhi, "token", "");
+    if (token.empty() && !custom) token = store_get_string(kNsWebsocket, "token", "");
     // 注意：不再回落到字面量 "test-token"。没有令牌就干脆不发 Authorization 头，
     // 让服务端按匿名/未激活处理，并在屏幕上明确告知，而不是拿假令牌静默失败。
 
-    if (version <= 0) version = store_get_int(kNsXiaozhi, "version", 0);
-    if (version <= 0) version = store_get_int(kNsWebsocket, "version", 0);
+    if (version <= 0 && cache_ok) version = store_get_int(kNsXiaozhi, "version", 0);
+    if (version <= 0 && !custom) version = store_get_int(kNsWebsocket, "version", 0);
     if (version <= 0) version = 3;
 
     ESP_LOGI(TAG, "Connecting: url=%s version=%d token=%s (free=%u largest=%u)",
